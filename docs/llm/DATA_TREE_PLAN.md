@@ -11,8 +11,8 @@ code, package or file from it is imported. The metric stays in the left pane. St
 - Three columns, Models → Scenarios → Realizations, with curved links from each item to its children. Hovering a
   model shows its scenarios and hovering a scenario shows its realizations; a click fixes a choice (bold, dark
   links) and a second click releases it. Unrelated items are grey.
-- Under each column, "aggregators" (select / mean / variance / diff), each with a coloured dot. Choosing one puts
-  the whole column in play and draws a coloured box round it. Items not shared by everything in play (a scenario
+- Under each column, "aggregators" (select / mean / variance / diff), each with a colored dot. Choosing one puts
+  the whole column in play and draws a colored box round it. Items not shared by everything in play (a scenario
   some model lacks) are struck out and can't be clicked.
 - Realizations: all selected at first. A click toggles one and a double-click keeps only that one. Each has a 16 px
   spinning globe (d3-geo, prerendered frame sheet).
@@ -55,7 +55,7 @@ to change in three places:
 The selection is a path in the tree, and every node with data is a precomputed **Dataset** (the existing `Dataset`
 → `Metric` → `Statistic` model, unchanged):
 
-| node | colour (the metric) | statistics (elevation, stippling) | timeline |
+| node | color (the metric) | statistics (elevation, stippling) | timeline |
 |---|---|---|---|
 | scenario › model › member | that member's field | the model's member agreement and spread (context) | the member's line, over the plume of its ensemble |
 | scenario › model › *ensemble* | mean of the model's members | **member** agreement and spread (internal variability) | ensemble mean, over the plume of its members |
@@ -112,7 +112,7 @@ open (wide screen, metric pane open on the left; about 220–260 px tall, scroll
 - Hover previews the branches only. A click applies the selection straight away, with no "Update" button: loading
   one node's metadata and one chunk takes milliseconds, unlike Lantern's server jobs.
 - Lantern's per-member spinning globes are dropped: 70 animated canvases break the rule that nothing draws while
-  idle. Member cells are static and coloured by state (picked, in the ensemble, no maps).
+  idle. Member cells are static and colored by state (picked, in the ensemble, no maps).
 - Keyboard: arrow keys move between items in a column and Enter picks, like the timeline's slider.
 
 ## 6. Code (hydroviewer conventions)

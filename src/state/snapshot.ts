@@ -19,6 +19,7 @@ export interface Settings {
   metric: string;
   colormap: Colormap;
   reverse: boolean;
+  background: string | null; // '#rrggbb'; null: the theme's default
   columnColormap: Colormap | null;
   stipple: string;
   stippleSize: number;
@@ -70,6 +71,7 @@ export function save(
     metric: s.metric,
     colormap: savedColormap(s.colormap),
     reverse: s.reverse,
+    background: s.background,
     columnColormap: s.columnColormap && savedColormap(s.columnColormap),
     stipple: s.stipple,
     stippleSize: s.stippleSize,
@@ -192,6 +194,7 @@ export function restore(raw: unknown, ctx: RestoreContext): Restored {
     metric,
     colormap: colormap(v.colormap, 'colormap') ?? d.colormap,
     reverse: typeof v.reverse === 'boolean' ? v.reverse : d.reverse,
+    background: v.background === null ? null : typeof v.background === 'string' && /^#[0-9a-f]{6}$/i.test(v.background) ? v.background.toLowerCase() : d.background,
     columnColormap: v.columnColormap === null ? null : (colormap(v.columnColormap, 'column colormap') ?? d.columnColormap),
     stipple,
     stippleSize: clamp(v.stippleSize, ctx.limits.stippleSize, d.stippleSize),

@@ -38,7 +38,7 @@ SCENARIOS = [("ssp126", "SSP1-2.6"), ("ssp245", "SSP2-4.5"), ("ssp370", "SSP3-7.
 # data's (2026-11-20, the pipeline's full bucket, area-weighted over every 5th year): the field's top is the 99th
 # percentile of member values and the spread's the 99th percentile of ensemble spreads, rounded up. The 99th, not
 # the maximum: a few cells per model (orographic hotspots, New Guinea in IPSL-CM6A-LR at ~100 mm/day) are far
-# beyond the rest and would leave every other map in the bottom of the colour bar.
+# beyond the rest and would leave every other map in the bottom of the color bar.
 TOTALS, EXTREMES, DAYS, SPELLS = "Totals and intensity", "Extremes", "Heavy-precipitation days", "Spells"
 METRICS = [
     ("pr", "Precipitation", TOTALS, "mm/day", [0, 12], 2),  # the annual mean

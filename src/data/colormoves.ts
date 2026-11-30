@@ -28,7 +28,7 @@ export function parseColorMoves(text: string, idPrefix = ''): { maps: Colormap[]
     points.sort((a, b) => a.x - b.x);
 
     const space = String(raw.space ?? 'rgb').toLowerCase();
-    if (space !== 'lab' && space !== 'rgb') warnings.push(`"${name}": colour space "${raw.space}" is not supported; blending in RGB.`);
+    if (space !== 'lab' && space !== 'rgb') warnings.push(`"${name}": color space "${raw.space}" is not supported; blending in RGB.`);
     if (raw.indexedLookup === true) warnings.push(`"${name}": indexed lookup is not supported; drawn as continuous.`);
     return { id: `${idPrefix}${name}`, name, space: space === 'lab' ? 'lab' : 'rgb', points };
   });

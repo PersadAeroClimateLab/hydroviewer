@@ -13,7 +13,7 @@ export interface Grid {
 export interface Field extends Grid {
   units: string;
   label: string; // e.g. "pr · 1850-01"
-  range?: [number, number]; // colour scale from prep; without it the client picks one
+  range?: [number, number]; // color scale from prep; without it the client picks one
 }
 
 // A per-cell statistic of an ensemble (agreement, spread, ...), the output side of the data contract for
@@ -30,14 +30,14 @@ export interface Statistic {
   load: (year: number) => Field | Promise<Field>;
 }
 
-// One variable or derived metric of a dataset: its field per year (coloured on the globe), its global-mean
+// One variable or derived metric of a dataset: its field per year (colored on the globe), its global-mean
 // series (the timeline) and the ensemble statistics that go with it (stippling and columns).
 export interface Metric {
   id: string;
   name: string;
   group: string; // e.g. "Precipitation", for the list
   units: string;
-  range: [number, number]; // colour scale
+  range: [number, number]; // color scale
   load: (year: number) => Field | Promise<Field>;
   series: () => Series | Promise<Series>;
   statistics: Statistic[];
@@ -135,7 +135,7 @@ export interface Series {
   units: string; // of y
   xLabel: string;
   binWidth?: number; // set for histograms
-  range?: [number, number]; // colour scale of the matching map
+  range?: [number, number]; // color scale of the matching map
   plume?: { key: string; y: number[] }[]; // the runs behind a mean (members, or models' ensemble means), over `x`
 }
 

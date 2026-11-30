@@ -34,7 +34,7 @@
     width: 160px;
     height: 16px;
   }
-  /* The track, with the picked span in the accent colour. */
+  /* The track, with the picked span in the accent color. */
   .range::before {
     content: '';
     position: absolute;

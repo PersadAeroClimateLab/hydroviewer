@@ -10,7 +10,7 @@ const NEAR = 6; // px: how close the pointer must be to a plume line to pick it 
 // (src/state/globes.ts); small ticks on the axis mark the other globes' years. Drag the needle or click the chart to
 // move it (`onYear` sets the year of the globes the timeline moves); it is also a keyboard slider (arrows, Page
 // Up/Down, Home/End). Moving the needle only restyles a few elements, so it is cheap. The selected member's line is
-// drawn in the accent colour, and a line near the pointer is picked out and named; both are an overlay redrawn on
+// drawn in the accent color, and a line near the pointer is picked out and named; both are an overlay redrawn on
 // its own, not the chart.
 export const timeline = (
   load: (node: string, metric: string) => Series | Promise<Series>, // a loaded node's series for a metric

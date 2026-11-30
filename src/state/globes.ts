@@ -1,7 +1,7 @@
 import type { Selection } from '../data/tree';
 
 // The globes side by side (docs/llm/MULTI_GLOBE_PLAN.md): each shows its own node of the data tree at its own year;
-// everything else (metric, colours, stippling, orientation) is shared. Plain functions over plain data, so the
+// everything else (metric, colors, stippling, orientation) is shared. Plain functions over plain data, so the
 // viewports (no Svelte) and the tests can use them.
 export interface Globe {
   id: number;

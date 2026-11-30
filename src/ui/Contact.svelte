@@ -1,6 +1,6 @@
 <script lang="ts">
   // The developer's contact: name, the address (a mailto link with a subject, and a copy button for computers with
-  // no mail app set up) and a link to report an issue on GitHub. Small and muted; it inherits its size and colour.
+  // no mail app set up) and a link to report an issue on GitHub. Small and muted; it inherits its size and color.
   import { copy, DEVELOPER, EMAIL, ISSUES, MAIL } from '../contact';
 
   let copied = $state(false);

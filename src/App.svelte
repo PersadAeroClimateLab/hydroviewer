@@ -13,6 +13,7 @@
   import DataTree from './ui/DataTree.svelte';
   import MetricPane from './ui/MetricPane.svelte';
   import About from './ui/About.svelte';
+  import ColorPicker from './ui/ColorPicker.svelte';
   import ColormapPicker from './ui/ColormapPicker.svelte';
   import RangeSlider from './ui/RangeSlider.svelte';
   import SettingsMenu from './ui/SettingsMenu.svelte';
@@ -79,7 +80,7 @@
   // Where each globe's cell is, for its label; reported by the stage as the layout changes.
   let cells = $state<Cell[]>([]);
   const pickGlobe = (id: number, additive: boolean) => Object.assign(shared, pick(shared, id, additive));
-  // colour: the metric; stippling and columns: a statistic
+  // color: the metric; stippling and columns: a statistic
   const globe = globeStage((node) => datasets.get(node)?.metrics, pickGlobe, (c) => (cells = c));
   const metric = $derived(dataset.metrics.find((m) => m.id === shared.metric) ?? dataset.metrics[0]);
   const statistic = (id: string) => metric.statistics.find((s) => s.id === id);
@@ -173,7 +174,7 @@
       const imported = [shared.colormap, shared.columnColormap].filter((c) => c?.id.startsWith('import:')).map((c) => `"${c!.name}"`);
       say(
         imported.length
-          ? `Link copied. It names your imported colormap ${imported.join(' and ')}: others get the default colours unless they import it too.`
+          ? `Link copied. It names your imported colormap ${imported.join(' and ')}: others get the default colors unless they import it too.`
           : 'Link copied.',
       );
     } catch (e) {
@@ -225,6 +226,9 @@
     if (isSavedView(json)) openView(file.name, json);
     else importFile(file);
   };
+  // The stage's own color (light or dark theme) for the color input while no background is picked; the input needs
+  // '#rrggbb', which the theme's values are.
+  const themeBackground = () => getComputedStyle(document.documentElement).getPropertyValue('--stage-inner').trim();
   const removeMap = (id: string) => {
     removeColormap(id);
     if (shared.colormap.id === id) shared.colormap = colormaps.builtIn[0];
@@ -257,15 +261,15 @@
   // The map's colormap as drawn: the globe stage reverses it the same way.
   const mapShown = $derived(shared.reverse ? reversed(shared.colormap) : shared.colormap);
   $effect(() => paint(bar, mapShown));
-  // The columns' own colour bar, shown while columns are drawn with a map other than the surface's.
-  const columnColours = $derived(
+  // The columns' own color bar, shown while columns are drawn with a map other than the surface's.
+  const columnColors = $derived(
     stipple && shared.columnScale > 0 && shared.columnColormap && shared.columnColormap.id !== shared.colormap.id
       ? shared.columnColormap
       : undefined,
   );
   let columnBar = $state<HTMLCanvasElement>();
   $effect(() => {
-    if (columnBar && columnColours) paint(columnBar, columnColours);
+    if (columnBar && columnColors) paint(columnBar, columnColors);
   });
   let about: ReturnType<typeof About>;
   // The camera: a picture of the globes with their labels, the legend and the timeline (src/ui/screenshot.ts).
@@ -290,7 +294,7 @@
   };
 </script>
 
-<!-- A colour bar's range: a double slider within the metric's display range, moved ranges kept by metric. -->
+<!-- A color bar's range: a double slider within the metric's display range, moved ranges kept by metric. -->
 {#snippet scale(moved: Record<string, [number, number]>, label: string)}
   {@const value = moved[metric.id] ?? metric.range}
   <RangeSlider min={metric.range[0]} max={metric.range[1]} {value} {label} onchange={(v) => (moved[metric.id] = v)} />
@@ -306,6 +310,8 @@
 <main
   bind:this={main}
   class:shooting
+  style:--stage-inner={shared.background}
+  style:--stage-outer={shared.background}
   ondragover={(e) => e.dataTransfer?.types.includes('Files') && e.preventDefault()}
   ondrop={(e) => {
     const file = e.dataTransfer?.files[0];
@@ -485,9 +491,9 @@
           </span>
         </div>
         <div class="setting">
-          <span aria-hidden="true">Column colours</span>
+          <span aria-hidden="true">Column colors</span>
           <ColormapPicker
-            label="Column colours"
+            label="Column colors"
             none="Same as map"
             value={shared.columnColormap}
             disabled={!stipple}
@@ -495,6 +501,19 @@
           />
         </div>
         <button class="reset" onclick={resetLegend}>Reset legend position</button>
+        <div class="rule"></div>
+        <div class="setting background">
+          <span>Background Color</span>
+          <span class="controls">
+            <button class="reset" disabled={!shared.background} onclick={() => (shared.background = null)}>Default</button>
+            <ColorPicker
+              label="Background Color"
+              value={shared.background}
+              fallback={themeBackground()}
+              onchange={(hex) => (shared.background = hex)}
+            />
+          </span>
+        </div>
       </SettingsMenu>
     </section>
 
@@ -509,7 +528,7 @@
     >
       <div>{metric.name}, {metric.units}</div>
       <canvas class="bar" width={LUT_SIZE} height="1" bind:this={bar}></canvas>
-      {@render scale(shared.ranges, 'Colour range')}
+      {@render scale(shared.ranges, 'Color range')}
       {#if stipple}
         <div class="extra">
           <i class="dots" aria-hidden="true"></i>Stippling: {stipple.name.toLowerCase()}
@@ -519,10 +538,10 @@
           {/if}
         </div>
       {/if}
-      {#if columnColours}
-        <div class="extra">Column colours: {metric.name.toLowerCase()}, {metric.units}</div>
+      {#if columnColors}
+        <div class="extra">Column colors: {metric.name.toLowerCase()}, {metric.units}</div>
         <canvas class="bar" width={LUT_SIZE} height="1" bind:this={columnBar}></canvas>
-        {@render scale(shared.columnRanges, 'Column colour range')}
+        {@render scale(shared.columnRanges, 'Column color range')}
       {/if}
     </section>
 
@@ -715,6 +734,10 @@
     align-items: center;
     gap: 8px;
     padding: 4px 4px 4px 12px;
+    z-index: 1; /* over the timeline */
+  }
+  .tools:has(:global([role='menu'])) {
+    z-index: 2; /* while its gear menu is open, also over the legend (z-index 1, later in the page) */
   }
   select {
     font: inherit;
@@ -814,6 +837,28 @@
     border: 0;
     padding: 4px 0 0;
     cursor: pointer;
+  }
+  .reset:disabled {
+    color: var(--muted);
+    cursor: default;
+  }
+  .rule {
+    border-top: 1px solid var(--border);
+    margin: 6px 0;
+  }
+  /* Label, Default and swatch on one line; the open picker wraps onto its own line below. */
+  .setting.background {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .setting.background > span:first-child {
+    margin-right: auto;
+  }
+  .background .controls {
+    display: contents;
+  }
+  .background .reset {
+    padding: 0;
   }
   .setting {
     display: flex;

@@ -15,17 +15,19 @@ export const COLUMN_SCALE = { min: 0, max: 0.2, initial: 0.08 };
 // `columnMultiplier` (an integer) multiplies it, so the slider keeps its fine steps at any height; the globe
 // keeps the closest zoom outside the tallest columns.
 export const COLUMN_MULTIPLIER = { min: 1, max: 10 };
-// `reverse` draws the map's colormap back to front (globe, colour bar, PNG, and the columns while they follow the map).
-// `columnColormap` colours the columns (still by the metric's value) with a map of their own; null: the map's.
+// `background` is the stage's color behind the globes, flat ('#rrggbb'); null: the theme's soft gradient.
+// `reverse` draws the map's colormap back to front (globe, color bar, PNG, and the columns while they follow the map).
+// `columnColormap` colors the columns (still by the metric's value) with a map of their own; null: the map's.
 // `spin`: the globe turns slowly on its own (on unless the system asks for reduced motion).
 // `stippleSize` is the spacing of stipple dots in degrees; each dot's radius (and its column's) is a fixed share of it. `thresholds`
 // holds stipple thresholds moved from their statistic's default, by `<metric>/<statistic>` (units differ per metric).
-// `ranges` and `columnRanges` hold colour ranges moved from the metric's display range, by metric id: the map's, and
+// `ranges` and `columnRanges` hold color ranges moved from the metric's display range, by metric id: the map's, and
 // the columns' while they have a colormap of their own (otherwise they follow the map's).
 export const STIPPLE_SIZE = { min: 1, max: 6, initial: 2.5 };
 export const shared = $state<{
   colormap: Colormap;
   reverse: boolean;
+  background: string | null;
   metric: string;
   insetLeft: number;
   insetTop: number;
@@ -45,6 +47,7 @@ export const shared = $state<{
 }>({
   colormap: colormaps.builtIn[0],
   reverse: false,
+  background: null,
   metric: 'pr',
   insetLeft: 0,
   insetTop: 0,
@@ -66,7 +69,7 @@ export const shared = $state<{
 export type SharedState = typeof shared;
 
 // The settings as the page starts, for whatever a saved view lacks (src/state/snapshot.ts).
-export const DEFAULTS = (({ metric, colormap, reverse, columnColormap, stipple, stippleSize, columnScale, columnMultiplier, spin }) => ({
-  metric, colormap, reverse, columnColormap, stipple, stippleSize, columnScale, columnMultiplier, spin,
+export const DEFAULTS = (({ metric, colormap, reverse, background, columnColormap, stipple, stippleSize, columnScale, columnMultiplier, spin }) => ({
+  metric, colormap, reverse, background, columnColormap, stipple, stippleSize, columnScale, columnMultiplier, spin,
   thresholds: {}, ranges: {}, columnRanges: {},
 }))($state.snapshot(shared));
