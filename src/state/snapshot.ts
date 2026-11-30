@@ -106,6 +106,19 @@ export interface Restored extends Settings {
   warnings: string[];
 }
 
+// A saved pick kept as far as this catalog has it: an unknown member gives its ensemble, an unknown model the
+// multi-model mean, an unknown scenario `initial` (a member without its model is not a pick).
+export function fitSelection(asked: Partial<Selection> | undefined, catalog: Pick<Catalog, 'scenarios' | 'runs'>, initial: Selection): Selection {
+  if (!catalog.scenarios.some((s) => s.id === asked?.scenario)) return { ...initial };
+  const selection: Selection = { scenario: asked!.scenario! };
+  const run = catalog.runs.find((r) => r.scenario === selection.scenario && r.model === asked!.model);
+  if (run) {
+    selection.model = run.model;
+    if (typeof asked!.member === 'string' && run.members.includes(asked!.member)) selection.member = asked!.member;
+  }
+  return selection;
+}
+
 // The view in `raw` (parsed JSON from anywhere) as this page can show it. Throws only when it is not a saved view at
 // all; anything else it cannot use falls back to the default and is named in `warnings`.
 export function restore(raw: unknown, ctx: RestoreContext): Restored {
@@ -123,9 +136,7 @@ export function restore(raw: unknown, ctx: RestoreContext): Restored {
     x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([, y]) => ok(y))) : {};
   const pair = (y: unknown): y is [number, number] => Array.isArray(y) && y.length === 2 && y.every(num) && y[0] < y[1];
 
-  // Globes: each pick kept as far as this catalog has it (a member without its model is not a pick).
-  const scenarios = new Set(catalog.scenarios.map((s) => s.id));
-  const runOf = (s: Selection) => catalog.runs.find((r) => r.scenario === s.scenario && r.model === s.model);
+  // Globes: each pick kept as far as this catalog has it.
   const names = new Map(catalog.scenarios.map((s) => [s.id, s.label]));
   const label = (s: Selection) => [names.get(s.scenario) ?? s.scenario, s.model, s.member].filter(Boolean).join(' › ');
   const year = (y: unknown) => Math.round(clamp(y, { min: ctx.years[0], max: ctx.years[1] }, ctx.years[0]));
@@ -133,15 +144,7 @@ export function restore(raw: unknown, ctx: RestoreContext): Restored {
   if (Array.isArray(v.globes) && v.globes.length > ctx.maxGlobes) warnings.push(`Only ${ctx.maxGlobes} globes fit here.`);
   const globes = saved.map((g, id) => {
     const asked = { scenario: String(g?.scenario), model: g?.model, member: g?.member };
-    let selection: Selection = { ...ctx.initial };
-    if (scenarios.has(asked.scenario)) {
-      selection = { scenario: asked.scenario };
-      const run = typeof asked.model === 'string' ? runOf({ scenario: asked.scenario, model: asked.model }) : undefined;
-      if (run) {
-        selection.model = run.model;
-        if (typeof asked.member === 'string' && run.members.includes(asked.member)) selection.member = asked.member;
-      }
-    }
+    const selection = fitSelection(asked, catalog, ctx.initial);
     if (label(selection) !== label({ scenario: asked.scenario, model: asked.model ?? undefined, member: asked.member ?? undefined }))
       warnings.push(`${label(asked)} is not in this dataset: showing ${label(selection)}.`);
     return { id, selection, year: year(g?.year) };

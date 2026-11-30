@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { copy } from './contact';
   import { nodeKey, openNode, type Catalog } from './data/catalog';
   import type { Dataset } from './data/cmip6';
   import { createTree } from './data/tree';
   import { addImported, colormaps, findColormap, importColormaps, removeColormap } from './state/colormaps.svelte';
   import { add, focused, MAX_GLOBES, pick, remove, timed } from './state/globes';
   import { COLUMN_MULTIPLIER, COLUMN_SCALE, DEFAULTS, STIPPLE_SIZE, shared } from './state/shared.svelte';
-  import { isSavedView, restore, save, type View } from './state/snapshot';
+  import { decodeLink, encodeLink } from './state/link';
+  import { isSavedView, restore, save, type SavedView, type View } from './state/snapshot';
   import { draggable, type Offset } from './ui/draggable';
   import DataTree from './ui/DataTree.svelte';
   import MetricPane from './ui/MetricPane.svelte';
@@ -25,7 +27,13 @@
   // the left, the data tree (editing the focused globe) at the top, and a timeline of the selected metric's global
   // mean whose needle sets the year of the selected globes (all of them when none is). The catalog and the focused
   // globe's dataset are loaded before mounting (main.ts); the years are its node's (every mock node has the same).
-  const { catalog, dataset: first, years }: { catalog: Catalog; dataset: Dataset; years: [number, number] } = $props();
+  // `link`: the view link the page was opened with (or why it could not be read), applied once mounted.
+  const {
+    catalog,
+    dataset: first,
+    years,
+    link,
+  }: { catalog: Catalog; dataset: Dataset; years: [number, number]; link: { view?: SavedView; error?: string } } = $props();
 
   // A dataset per node, opened once and shared by the globes on it. Each globe's node follows its pick once that
   // has loaded (its `node` then changes and the views reload); a newer pick wins over a slow load. Not deep state:
@@ -149,13 +157,40 @@
   // Saved views (src/state/snapshot.ts): the globes' picks and years, the settings, colormaps (imported ones whole)
   // and the globes' orientation and zoom, which the stage reports and sets through events on its canvas.
   const stageCanvas = () => main.querySelector<HTMLCanvasElement>('.stage canvas')!;
-  const saveView = () => {
-    const view = new Promise<View>((done) => stageCanvas().dispatchEvent(new CustomEvent('view', { detail: done })));
-    view.then((v) => {
-      const file = save($state.snapshot(shared), v, catalog.dataset?.label);
-      download(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }), `hydroviewer-view-${metric.id}-${focus.year}.json`);
-    });
+  const currentView = () => new Promise<View>((done) => stageCanvas().dispatchEvent(new CustomEvent('view', { detail: done })));
+  const saveView = async () => {
+    const file = save($state.snapshot(shared), await currentView(), catalog.dataset?.label);
+    download(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }), `hydroviewer-view-${metric.id}-${focus.year}.json`);
   };
+  // A link to this view (src/state/link.ts): this page's address without its query (a link names no bucket) and the
+  // view as its fragment. Imported colormaps go by name only.
+  const copyLink = async () => {
+    try {
+      const url = new URL(location.href);
+      url.search = '';
+      url.hash = await encodeLink(save($state.snapshot(shared), await currentView()));
+      await copy(url.href);
+      const imported = [shared.colormap, shared.columnColormap].filter((c) => c?.id.startsWith('import:')).map((c) => `"${c!.name}"`);
+      say(
+        imported.length
+          ? `Link copied. It names your imported colormap ${imported.join(' and ')}: others get the default colours unless they import it too.`
+          : 'Link copied.',
+      );
+    } catch (e) {
+      say(`Could not copy the link: ${e instanceof Error ? e.message : e}`, true);
+    }
+  };
+  // A view link: the one the page opened with, and any pasted into this tab later (only the fragment changes).
+  const openLink = (l: { view?: SavedView; error?: string }) => {
+    if (l.error) say(`Could not open the link: ${l.error}`, true);
+    else if (l.view) openView('the shared view', l.view);
+  };
+  onMount(() => openLink(link));
+  const linkChanged = () =>
+    decodeLink(location.hash).then(
+      (view) => openLink({ view }),
+      (e: unknown) => openLink({ error: e instanceof Error ? e.message : String(e) }),
+    );
   const openView = (name: string, json: unknown) => {
     try {
       const r = restore(json, {
@@ -266,6 +301,8 @@
   </div>
 {/snippet}
 
+<svelte:window onhashchange={linkChanged} />
+
 <main
   bind:this={main}
   class:shooting
@@ -342,8 +379,19 @@
     />
 
     <section class="panel tools" data-no-shot>
+      <button class="tool" aria-label="Copy a link to this view" title="Copy a link to this view" onclick={copyLink}>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"
+          />
+        </svg>
+      </button>
       <button
-        class="camera"
+        class="tool"
         aria-label="Save a picture of the globes, legend and timeline"
         title="Save a picture of the globes, legend and timeline (PNG)"
         disabled={shooting}
@@ -603,7 +651,7 @@
       'pane time time' auto / auto 1fr auto;
   }
   /* A checkbox drawn as a switch: a track with a knob that slides right when on. */
-  .camera {
+  .tool {
     display: flex;
     padding: 4px;
     font: inherit;
@@ -613,10 +661,10 @@
     border-radius: 6px;
     cursor: pointer;
   }
-  .camera:hover:not(:disabled) {
+  .tool:hover:not(:disabled) {
     background: color-mix(in srgb, var(--fg) 10%, transparent);
   }
-  .camera:disabled {
+  .tool:disabled {
     opacity: 0.4;
     cursor: progress;
   }
@@ -813,7 +861,7 @@
 
   @media (max-width: 720px) {
     /* Phones: the data tree's chip gets its own row; the open tree and metric pane cover the page instead. */
-    /* The tools row is tight with the camera: smaller gaps. */
+    /* The tools row is tight with the link and camera buttons: smaller gaps. */
     .tools {
       gap: 4px;
       padding: 4px;
