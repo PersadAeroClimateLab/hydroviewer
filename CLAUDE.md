@@ -123,12 +123,16 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   `capture` event that redraws and calls back in the same task (no `preserveDrawingBuffer`), laid over the canvas as
   an image while html-to-image renders `main`, then cropped to the cells, legend and timeline. The legend panel keeps
   its on-screen height, so a little space is left where its range slider was.
-- **Colormap** picker (`src/ui/ColormapPicker.svelte`, also the gear menu's Column colours with a "Same as map"
-  entry): a button and a listbox, not a native select (which cannot show images in every browser), each entry with
+- **Colormap** picker (`src/ui/ColormapPicker.svelte`, top right with no word beside it since 2026-11-30, also the
+  gear menu's Column colours with a "Same as map" entry): a button and a listbox, not a native select (which cannot show images in every browser), each entry with
   a preview swatch (`src/ui/swatch.ts`: the map's `bakeLut()` table as an image URL, cached by content so a
   re-imported map under the same name gets a new one; pixel-identical to the legend's colour bar), imported maps
   under their own heading; arrow keys, Home/End, Enter or Space, Escape (closes only the list, not the gear menu)
-  and an outside click. On phones the button shows the swatch only. And the **settings gear** (top right; its menu downloads the field as an
+  and an outside click. On phones the button shows the swatch only. **Reverse colormap** (a switch at the top of the
+  gear menu, `shared.reverse`, off by default, 2026-11-30): `reversed()` in `src/viewports/colormaps.ts` mirrors the
+  points (keeping hard steps' order), applied where the map is drawn: the globe stage (and so the columns while they
+  follow the map, not a colormap of their own), the legend's colour bar, the PNG export (file name ends
+  `-reversed`) and the picker button's swatch (flipped; the list's stay as the maps are). And the **settings gear** (top right; its menu downloads the field as an
   equirectangular PNG, one pixel per cell, `exportPng.ts`, and imports colormaps), **colour bar** (bottom left, a
   canvas drawn from the same lookup table as the globe). Under each colour bar (the map's, and the columns' while
   they have their own colormap) a double slider (`src/ui/RangeSlider.svelte`: two overlaid native range inputs, only
@@ -144,12 +148,12 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   `.json`): viridis and magma, then 47 maps by Francesca Samsel in subfolders that are the picker's group headings
   (cool, warm, neutral, structured, hue-cycling, discrete; converted once from her ParaView XML and text files,
   four left out for now, `DEV_PLAN.md` step 6; credited in About). A new export dropped there ships as built-in;
-  `tests/colormaps.test.ts` checks every file. Next, on its own branch: a Reverse toggle. Users
+  `tests/colormaps.test.ts` checks every file and that a reversed map mirrors its original. Users
   import their own through the gear menu or by dropping a file on the page; those live in localStorage
   (`src/state/colormaps.svelte.ts`). `bakeLut()` in `src/viewports/colormaps.ts` blends the points in Lab or RGB
   into one 1024-entry table that the globe shader, colour bars and PNG all sample. Opacity is ignored.
 
-Shared state is `{ colormap, metric, insetLeft, insetTop, insetBottom, spin, globes, focus, selected, stipple, columnScale, columnMultiplier, columnColormap, stippleSize, thresholds, ranges, columnRanges }` (`src/state/shared.svelte.ts`; the colormap object itself, so viewports need no
+Shared state is `{ colormap, reverse, metric, insetLeft, insetTop, insetBottom, spin, globes, focus, selected, stipple, columnScale, columnMultiplier, columnColormap, stippleSize, thresholds, ranges, columnRanges }` (`src/state/shared.svelte.ts`; the colormap object itself, so viewports need no
 registry). Next: real data in the same layout as the mock (prep for CMIP6 writing `catalog.json` and annual
 metrics from daily `pr`; model set decided 2026-11-19: 10 models in all four SSPs, at most 10
 members each, `docs/llm/DATA_VOLUME.md` §4b; built 2026-11-20 into `.../cmip6-full`, served in dev with `CMIP6_DIR` and loads in the app;

@@ -2,6 +2,7 @@ import { LinearSRGBColorSpace, MathUtils, Object3D, PerspectiveCamera, Ray, Vect
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Metric } from '../data/cmip6';
 import { createCoastlines, disposeCoastlines } from './coastlines';
+import { reversed } from './colormaps';
 import { createGlobe, globeKit, LIGHT, toXyz } from './globe';
 import { softLimit, solveGrab } from './grab';
 import { layout, type Cell } from './grid';
@@ -250,7 +251,8 @@ export const globeStage = (
     let scale = -1; // column height, as a fraction of the radius
     const handle = {
       update(state: typeof initial) {
-        if (kit.setColormaps(state.colormap, state.columnColormap)) redraw();
+        const map = state.reverse ? reversed(state.colormap) : state.colormap;
+        if (kit.setColormaps(map, state.columnColormap)) redraw();
         // The globes: new ones made, removed ones dropped.
         const ids = state.globes.map((g) => g.id);
         if (ids.join() !== order.join()) {

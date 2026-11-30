@@ -15,6 +15,7 @@ export const COLUMN_SCALE = { min: 0, max: 0.2, initial: 0.08 };
 // `columnMultiplier` (an integer) multiplies it, so the slider keeps its fine steps at any height; the globe
 // keeps the closest zoom outside the tallest columns.
 export const COLUMN_MULTIPLIER = { min: 1, max: 10 };
+// `reverse` draws the map's colormap back to front (globe, colour bar, PNG, and the columns while they follow the map).
 // `columnColormap` colours the columns (still by the metric's value) with a map of their own; null: the map's.
 // `spin`: the globe turns slowly on its own (on unless the system asks for reduced motion).
 // `stippleSize` is the spacing of stipple dots in degrees; each dot's radius (and its column's) is a fixed share of it. `thresholds`
@@ -24,6 +25,7 @@ export const COLUMN_MULTIPLIER = { min: 1, max: 10 };
 export const STIPPLE_SIZE = { min: 1, max: 6, initial: 2.5 };
 export const shared = $state<{
   colormap: Colormap;
+  reverse: boolean;
   metric: string;
   insetLeft: number;
   insetTop: number;
@@ -42,6 +44,7 @@ export const shared = $state<{
   columnRanges: Record<string, [number, number]>;
 }>({
   colormap: colormaps.builtIn[0],
+  reverse: false,
   metric: 'pr',
   insetLeft: 0,
   insetTop: 0,
