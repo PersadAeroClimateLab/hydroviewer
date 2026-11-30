@@ -14,12 +14,14 @@
     label,
     none,
     disabled = false,
+    reversed = false,
   }: {
     value: Colormap | null;
     onchange: (c: Colormap | null) => void;
     label: string; // for screen readers, e.g. "Colormap"
     none?: string; // the entry for null, if there is one
     disabled?: boolean;
+    reversed?: boolean; // the chosen map is drawn back to front: so is the button's swatch (not the list's)
   } = $props();
 
   const uid = $props.id();
@@ -83,7 +85,7 @@
     onclick={() => (open ? close(false) : show())}
   >
     {#if entries[selected]?.map}
-      <span class="swatch" style:background-image="url({swatch(entries[selected].map!)})"></span>
+      <span class="swatch" class:reversed style:background-image="url({swatch(entries[selected].map!)})"></span>
     {:else}
       <span class="swatch none"></span>
     {/if}
@@ -159,6 +161,9 @@
     border-radius: 2px;
     background-size: 100% 100%;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 15%, transparent);
+  }
+  .swatch.reversed {
+    scale: -1 1;
   }
   .swatch.none {
     background: repeating-linear-gradient(135deg, var(--border) 0 3px, transparent 3px 6px);

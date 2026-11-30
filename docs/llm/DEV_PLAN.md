@@ -198,8 +198,13 @@ In progress:
    for XML or JSON exports from her: `YGB_Ynot.txt`, `YGB_LL21points.txt` and `8_5g2Uniform.txt` (hue, chroma,
    lightness columns in a convention that does not reproduce their PNGs) and `17f.xml` (unlike its PNG);
    `8_30T101.txt` is a copy of `8_30T1.xml`. Credited in About. `tests/colormaps.test.ts` checks every built-in file.
-   Later: a Reverse toggle for any map (many of hers run light to dark, the opposite of viridis; its own feature
-   branch), export back to ColorMoves JSON, sharing through the URL, labelling bands in the legend.
+   Reverse toggle (2026-11-30, branch `reverse-colormap`; many of her maps run light to dark, the opposite of
+   viridis): a "Reverse colormap" switch at the top of the gear menu (`shared.reverse`) mirrors the map's colormap
+   (`reversed()`: x → 1 − x with the point order reversed, so a hard step's two colours keep their sides) wherever
+   the map is drawn: globe, columns while they follow the map, colour bar, PNG export, the picker button's swatch.
+   A column colormap of their own is not reversed. Not kept across reloads (no other setting is). The top bar's
+   "Colormap" word was removed in the same change (the swatch says it).
+   Later: export back to ColorMoves JSON, sharing through the URL, labelling bands in the legend.
    Colour-range controls built 2026-11-18: a double slider under each colour bar in the legend (the map's; the columns' while they have their own colormap) sets min and max within the metric's display range, kept per metric; the PNG uses the map's. Widening past the display range needs an `actual_range` on metrics from prep, as statistics have.
 7. **Uncertainty, spread and agreement** (2026-11-17: elevation and stippling built on mock data; decided that both exist and the user configures which statistic each reads, or off; which statistic comes first and the reference period for "change" are open). Precipitation stays the colour; a second statistic per cell needs its own visual channel. Candidates:
    - **Elevation (relief)**: built, then replaced by columns (2026-11-18); it had a height slider (0–20% of the radius, default 8%) and an integer multiplier (×1–×10, − / + buttons, 2026-11-17) for low-valued statistics such as the multi-model spread; the closest zoom rises with the peaks. Good for a smooth field and for seeing structure while rotating; weak face-on (read mostly from shading and the outline), weak on dark colormap ends, and it displaces the colour surface (grabbing and pointer reading become approximate on high relief). Agreement is shown as height above the sphere: flat = 50% (no consensus), top = 100%.

@@ -58,6 +58,12 @@ export function bakeLut(c: Colormap): Uint8Array {
   return lut;
 }
 
+// The same map back to front. Points keep their order relative to each other, so hard steps stay hard.
+export const reversed = (c: Colormap): Colormap => ({
+  ...c,
+  points: c.points.map((p) => ({ x: 1 - p.x, rgb: p.rgb })).reverse(),
+});
+
 // The lookup-table colour at t in [0, 1] (nearest entry), as 0..255 RGB.
 export function lutColor(lut: Uint8Array, t: number): number[] {
   const i = Math.round(Math.min(1, Math.max(0, t)) * (LUT_SIZE - 1)) * 4;

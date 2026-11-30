@@ -16,7 +16,7 @@
   import ViewportHost from './ui/ViewportHost.svelte';
   import { download, fieldPng } from './viewports/exportPng';
   import { screenshot } from './ui/screenshot';
-  import { bakeLut, LUT_SIZE, type Colormap } from './viewports/colormaps';
+  import { bakeLut, LUT_SIZE, reversed, type Colormap } from './viewports/colormaps';
   import { FILL, globeStage, type Cell } from './viewports/globeStage';
   import { timeline } from './viewports/timeline';
 
@@ -93,8 +93,8 @@
   const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const downloadPng = async () =>
     download(
-      await fieldPng(await metric.load(focus.year), shared.colormap, shared.ranges[metric.id] ?? metric.range),
-      `hydroviewer-${metric.id}-${focus.year}-${slug(shared.colormap.name)}.png`,
+      await fieldPng(await metric.load(focus.year), mapShown, shared.ranges[metric.id] ?? metric.range),
+      `hydroviewer-${metric.id}-${focus.year}-${slug(shared.colormap.name)}${shared.reverse ? '-reversed' : ''}.png`,
     );
 
   // The metric pane: open on wide screens, where the globe centres right of it; on phones it starts closed and
@@ -174,7 +174,9 @@
   const paint = (canvas: HTMLCanvasElement, c: Colormap) =>
     canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(bakeLut(c)), LUT_SIZE, 1), 0, 0);
   let bar: HTMLCanvasElement;
-  $effect(() => paint(bar, shared.colormap));
+  // The map's colormap as drawn: the globe stage reverses it the same way.
+  const mapShown = $derived(shared.reverse ? reversed(shared.colormap) : shared.colormap);
+  $effect(() => paint(bar, mapShown));
   // The columns' own colour bar, shown while columns are drawn with a map other than the surface's.
   const columnColours = $derived(
     stipple && shared.columnScale > 0 && shared.columnColormap && shared.columnColormap.id !== shared.colormap.id
@@ -313,11 +315,17 @@
         <input type="checkbox" role="switch" bind:checked={shared.spin} />
         <span class="switch-text">Spin</span>
       </label>
-      <div>
-        <span aria-hidden="true">Colormap</span>
-        <ColormapPicker label="Colormap" value={shared.colormap} onchange={(c) => (shared.colormap = c!)} />
-      </div>
+      <ColormapPicker
+        label="Colormap"
+        value={shared.colormap}
+        reversed={shared.reverse}
+        onchange={(c) => (shared.colormap = c!)}
+      />
       <SettingsMenu onDownloadPng={downloadPng} onImport={importFile} imported={colormaps.imported} onRemove={removeMap} onAbout={() => about.show()}>
+        <label class="setting switch">
+          Reverse colormap
+          <input type="checkbox" role="switch" bind:checked={shared.reverse} />
+        </label>
         <label class="setting">
           Stippling
           <select bind:value={shared.stipple}>
