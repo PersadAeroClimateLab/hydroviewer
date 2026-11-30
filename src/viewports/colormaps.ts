@@ -8,6 +8,7 @@ export interface Colormap {
   name: string;
   space: 'lab' | 'rgb';
   points: { x: number; rgb: Rgb }[]; // sorted by x, at least two
+  group?: string; // heading in the colormap picker (built-in maps only)
 }
 
 export const LUT_SIZE = 1024; // fine enough for hard steps (two points 1e-5 apart) to stay one entry wide

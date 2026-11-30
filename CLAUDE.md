@@ -56,7 +56,8 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   at run time, so the built files never hold it whole (a string join was folded back by the minifier; checked with
   grep on `dist/`). Hidden with the pane folded; the gear menu's **About Hydroviewer** (`src/ui/About.svelte`, a
   native modal `<dialog>`) has it too, with the version (`package.json`, now `0.1.0`) and credits: the CMIP6
-  acknowledgement for real data or a mock-data note (`catalog.mock`), Natural Earth, viridis/magma (CC0), SciVisColor.
+  acknowledgement for real data or a mock-data note (`catalog.mock`), Natural Earth, viridis/magma (CC0), Francesca
+  Samsel (the other built-in colormaps), SciVisColor.
   Data model in `src/data/cmip6.ts`: a `Dataset` has `Metric`s, each with its field per year, global-mean series
   and `Statistic`s (same ids across metrics, so the stippling pick survives a metric change).
 
@@ -139,8 +140,11 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   itself has focus, kept inside the page, re-clamped on resize; moves by `translate` only, so the globe does not
   redraw); its offset is kept in localStorage and reset by double-click (not on its controls) or the gear menu.
 - **Colormaps** are SciVisColor ColorMoves JSON exports (`{ colormaps: [{ name, space, points: [{ x, o, r, g, b }] }] }`),
-  parsed by `src/data/colormoves.ts`. Built-ins are the files in `src/assets/colormaps/` (id = file name; only
-  viridis and magma, by decision: custom maps arrive by upload). A new export dropped there would ship as built-in. Users
+  parsed by `src/data/colormoves.ts`. Built-ins are the files in `src/assets/colormaps/` (id = path without
+  `.json`): viridis and magma, then 47 maps by Francesca Samsel in subfolders that are the picker's group headings
+  (cool, warm, neutral, structured, hue-cycling, discrete; converted once from her ParaView XML and text files,
+  four left out for now, `DEV_PLAN.md` step 6; credited in About). A new export dropped there ships as built-in;
+  `tests/colormaps.test.ts` checks every file. Next, on its own branch: a Reverse toggle. Users
   import their own through the gear menu or by dropping a file on the page; those live in localStorage
   (`src/state/colormaps.svelte.ts`). `bakeLut()` in `src/viewports/colormaps.ts` blends the points in Lab or RGB
   into one 1024-entry table that the globe shader, colour bars and PNG all sample. Opacity is ignored.
@@ -172,7 +176,7 @@ panels, URL-hash sync). The last version with all of it is merge `6506c10` on `m
 docker compose up -d web data                     # dev server (HMR) on :5173 and bucket emulator on :9000
 docker compose logs -f web
 docker compose run --rm --no-deps web npm run check   # svelte-check (type check)
-docker compose run --rm --no-deps web npm test        # tests/*.test.ts (node --test; the data tree's rules)
+docker compose run --rm --no-deps web npm test        # tests/*.test.ts (node --test; data tree, globes, grid, colormaps)
 docker compose run --rm --no-deps web npm run build   # production build into dist/
 docker compose build web                          # after changing package.json or the Dockerfile
 ```

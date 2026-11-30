@@ -1,14 +1,19 @@
 import { parseColorMoves } from '../data/colormoves';
 import type { Colormap } from '../viewports/colormaps';
 
-// Built-in colormaps: every ColorMoves file in src/assets/colormaps (id = file name), viridis and magma first.
-const files = import.meta.glob<string>('../assets/colormaps/*.json', { eager: true, query: '?raw', import: 'default' });
+// Built-in colormaps: every ColorMoves file in src/assets/colormaps (id = path without .json). Files in a
+// subfolder form a group named after it (Francesca Samsel's maps); viridis and magma come first, then the groups.
+const files = import.meta.glob<string>('../assets/colormaps/**/*.json', { eager: true, query: '?raw', import: 'default' });
 const ORDER = ['viridis', 'magma'];
-const rank = (c: Colormap) => (ORDER.includes(c.id) ? ORDER.indexOf(c.id) : ORDER.length);
+const GROUPS = ['cool', 'warm', 'neutral', 'structured', 'hue-cycling', 'discrete'];
+const rank = (c: Colormap) =>
+  ORDER.includes(c.id) ? ORDER.indexOf(c.id) : ORDER.length + 1 + GROUPS.indexOf(c.id.split('/')[0]);
 const builtIn = Object.entries(files)
   .flatMap(([path, text]) => {
-    const file = path.split('/').pop()!.replace(/\.json$/, '');
-    return parseColorMoves(text).maps.map((m, i) => ({ ...m, id: i ? `${file}-${i}` : file }));
+    const file = path.replace(/^.*\/colormaps\//, '').replace(/\.json$/, '');
+    const folder = file.includes('/') ? file.split('/')[0] : undefined;
+    const group = folder && folder[0].toUpperCase() + folder.slice(1);
+    return parseColorMoves(text).maps.map((m, i) => ({ ...m, id: i ? `${file}-${i}` : file, group }));
   })
   .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 
