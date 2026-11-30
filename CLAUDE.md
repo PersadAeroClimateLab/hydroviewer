@@ -167,7 +167,11 @@ export by its `format`) restores it. `src/state/snapshot.ts` (plain functions, t
 the view (`lon`, `lat`, `zoom`, read from and set on the stage's canvas through `view` and `setview` events);
 `restore()` checks every name against the catalog and falls back with a notice. Built-in colormaps by id, imported
 ones whole. Names only, never the bucket or catalog positions. Not saved: panes open or closed, the legend's
-position. Next: link sizes (stage 2), then a "Copy link" button (stage 3).
+position. Links (stage 2): `src/state/link.ts` encodes a saved view as a fragment `#v1=<payload>` (data by name;
+built-in colormaps by place in the append-only `COLORMAPS`; imported maps by id only, so the opener falls back to
+viridis without them). Its schema and versioning rules are in `docs/llm/VIEW_LINKS.md` ("Link schema"): a released
+version is frozen (pinned by `tests/link.test.ts`), a new field is appended, anything else is a new version whose
+decoders for older links stay. Next: a "Copy link" button and reading the fragment on load (stage 3).
 The Pages workflow exists but has not run on GitHub yet (see Deploy).
 
 **Removed (2026-11-17):** the trame/ParaView server and its iframe viewport, and the earlier analysis/layout grid
@@ -189,7 +193,7 @@ panels, URL-hash sync). The last version with all of it is merge `6506c10` on `m
 docker compose up -d web data                     # dev server (HMR) on :5173 and bucket emulator on :9000
 docker compose logs -f web
 docker compose run --rm --no-deps web npm run check   # svelte-check (type check)
-docker compose run --rm --no-deps web npm test        # tests/*.test.ts (node --test; data tree, globes, grid, colormaps)
+docker compose run --rm --no-deps web npm test        # tests/*.test.ts (node --test; data tree, globes, grid, colormaps, views, links)
 docker compose run --rm --no-deps web npm run build   # production build into dist/
 docker compose build web                          # after changing package.json or the Dockerfile
 ```
