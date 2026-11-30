@@ -65,7 +65,8 @@ interface ViewportHandle {
 - A viewport that changes shared state (e.g. the timeline's needle) takes a callback in its factory.
 - Shared state (now: colormap and year; later: dataset, variable, colour range) lives in a small module.
   Typed arrays stay out of deep reactive state (`$state.raw` or outside reactivity).
-- Planned: mirror shared state to the URL hash so views are shareable (the removed grid shell did).
+- Saved views (phase 10): the shared state as a versioned plain object (`src/state/snapshot.ts`), a JSON file now,
+  a shareable link next.
 
 ## 5. UI layer: Svelte vs Lit
 
@@ -221,6 +222,36 @@ Next:
 8b. **Data tree** (draft plan 2026-11-17, `docs/llm/DATA_TREE_PLAN.md`): a top pane showing scenarios, models and ensemble members as a branching diagram (after Lantern's catalogue picker), whose selection picks precomputed member, ensemble and multi-model datasets; multi-model large ensembles (up to ~70 members, ~50 models). Decided: variables stay in the left pane (D7); D1–D6 open.
 8c. **Multiple globes** (draft plan 2026-11-19, `docs/llm/MULTI_GLOBE_PLAN.md`): globes side by side in a grid that follows how many there are, each on its own node and year, one shared legend; a selected globe takes the timeline's year. Three stages: three fixed globes with selection, a dynamic grid, then globes added from the data tree. Measured: Chromium keeps 16 WebGL contexts per page, so one renderer draws every globe. Decided D1–D8: globes turn and zoom together, nothing selected moves all, at most 6 (3 on phones), the tree edits the focused globe. Stages 1–2 built 2026-11-19 (grid for 1–6 globes, + and ×).
 9. **Student options** (from the team's notes): colour ranges, line widths, background colour, image and configuration export.
+10. **Saved views** (branch `saved-state`, 2026-11-30). The seam is one versioned object, not the file: a file now,
+    a link later, both carrying the same `SavedView` (`src/state/snapshot.ts`: `save()`, `restore()`; plain functions,
+    tested in `tests/snapshot.test.ts`). Decided 2026-11-30:
+    - **Contents:** each globe's pick (scenario, model, member) and year in order, the focus and selection (as
+      positions; ids are renumbered), metric, colormap and Reverse, column colours, stippling statistic, dot size,
+      column height and multiplier, thresholds, colour ranges, Spin, and the view (`lon`, `lat` facing the camera and
+      `zoom`, 1 = the starting distance). **Not saved:** panes open or closed, the legend's position (this screen's
+      layout), loaded nodes.
+    - **Names, never catalog positions or the bucket:** a view outlives a catalog rebuild or a bucket move, and
+      `restore()` checks each name against the page's catalog. A pick keeps as much as the catalog has (unknown
+      member: its ensemble; unknown model: the multi-model mean; unknown scenario: the tree's first pick); unknown
+      metric, statistic or colormap: the default; numbers clamped to the controls' limits; globes past the page's
+      `MAX_GLOBES` dropped. Every loss is named in a notice. The catalog's `dataset.label` is kept only for that notice.
+    - **Every setting written in full** (`format: "hydroviewer-view"`, `version: 1`): defaults may change between
+      versions, so a file never means "whatever the default is". A link encoder can still leave defaults out against
+      a frozen table per version.
+    - **Colormaps:** built-ins by id (`cool/17b`), imported ones whole (name, space, points), added to the opener's
+      imported maps (replacing one of the same name, as an import does).
+    - **View:** the stage's orientation and zoom live in the renderer, read and set through `view` and `setview`
+      events on its canvas (as the camera button's `capture`), so viewports stay free of Svelte.
+    Stage 1, built: gear menu **Save view…** (`hydroviewer-view-<metric>-<year>.json`) and **Open view…**; a view file
+    dropped on the page opens too (told from a ColorMoves export by its `format`). Checked in the browser: three
+    globes, metric, colormap, Reverse, Spin and a dragged orientation saved, reloaded and reopened identically; a
+    dropped, edited file with four different picks and years, a selection, an embedded colormap and an unknown model.
+    Stage 2, next: measure link sizes per encoding (measured 2026-11-30 on sample states, base64url of deflate-raw:
+    default view 331 characters in full, 12 with only non-defaults and short keys; six globes with everything moved
+    650 / 423; plus an imported 22-point map 1000 / 774, a 202-point one about 4,500, 2,950 rounded to 3 decimals;
+    hex would be 1.5 × base64url), and where long links break (browsers, chat and mail, QR codes). Stage 3: a "Copy
+    link" button (decided: a button, no live address-bar sync), the view in the URL fragment (`#…`, never sent to a
+    server), read by `main.ts` before the first globe is set up; the link names no bucket, the app resolves it.
 
 ## 9. Open questions
 

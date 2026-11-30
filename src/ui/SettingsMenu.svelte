@@ -5,6 +5,8 @@
   let {
     children,
     onDownloadPng,
+    onSaveView,
+    onOpenView,
     onImport,
     imported,
     onRemove,
@@ -12,6 +14,8 @@
   }: {
     children?: Snippet; // extra settings shown at the top of the menu
     onDownloadPng: () => void;
+    onSaveView: () => void;
+    onOpenView: (file: File) => void;
     onImport: (file: File) => void;
     imported: { id: string; name: string }[];
     onRemove: (id: string) => void;
@@ -20,6 +24,7 @@
   let open = $state(false);
   let root: HTMLDivElement;
   let picker: HTMLInputElement;
+  let viewPicker: HTMLInputElement;
 
   const choose = (action: () => void) => {
     open = false;
@@ -47,6 +52,14 @@
       <button role="menuitem" onclick={() => choose(onDownloadPng)}>
         Download PNG
         <small>Unfolded globe, equirectangular, one pixel per grid cell</small>
+      </button>
+      <button role="menuitem" onclick={() => choose(onSaveView)}>
+        Save view…
+        <small>Globes, data picks, colormaps and settings as a JSON file</small>
+      </button>
+      <button role="menuitem" onclick={() => choose(() => viewPicker.click())}>
+        Open view…
+        <small>A saved view file (or drop it on the page)</small>
       </button>
       <button role="menuitem" onclick={() => choose(() => picker.click())}>
         Import colormap…
@@ -78,6 +91,17 @@
       const file = picker.files?.[0];
       if (file) onImport(file);
       picker.value = ''; // so the same file can be picked again
+    }}
+  />
+  <input
+    type="file"
+    accept=".json,application/json"
+    hidden
+    bind:this={viewPicker}
+    onchange={() => {
+      const file = viewPicker.files?.[0];
+      if (file) onOpenView(file);
+      viewPicker.value = '';
     }}
   />
 </div>

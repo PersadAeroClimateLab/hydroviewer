@@ -133,7 +133,7 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   points (keeping hard steps' order), applied where the map is drawn: the globe stage (and so the columns while they
   follow the map, not a colormap of their own), the legend's colour bar, the PNG export (file name ends
   `-reversed`) and the picker button's swatch (flipped; the list's stay as the maps are). And the **settings gear** (top right; its menu downloads the field as an
-  equirectangular PNG, one pixel per cell, `exportPng.ts`, and imports colormaps), **colour bar** (bottom left, a
+  equirectangular PNG, one pixel per cell, `exportPng.ts`, saves and opens views, and imports colormaps), **colour bar** (bottom left, a
   canvas drawn from the same lookup table as the globe). Under each colour bar (the map's, and the columns' while
   they have their own colormap) a double slider (`src/ui/RangeSlider.svelte`: two overlaid native range inputs, only
   the thumbs take the pointer, kept a step apart) moves its min and max within the metric's display range (metrics
@@ -159,6 +159,15 @@ metrics from daily `pr`; model set decided 2026-11-19: 10 models in all four SSP
 members each, `docs/llm/DATA_VOLUME.md` §4b; built 2026-11-20 into `.../cmip6-full`, served in dev with `CMIP6_DIR` and loads in the app;
 display ranges in `prep/bucket.py`'s `METRICS` set from its 99th percentiles, shared with the mock, whose bucket
 keeps the old ranges until regenerated). No URL-hash state yet.
+
+**Saved views** (branch `saved-state`, `DEV_PLAN.md` phase 10): the gear menu's **Save view…** downloads
+`hydroviewer-view-<metric>-<year>.json` and **Open view…** (or dropping the file on the page; told from a colormap
+export by its `format`) restores it. `src/state/snapshot.ts` (plain functions, tested in `tests/snapshot.test.ts`):
+`save()` writes every globe's pick and year, focus and selection, every setting in `shared` except the insets, and
+the view (`lon`, `lat`, `zoom`, read from and set on the stage's canvas through `view` and `setview` events);
+`restore()` checks every name against the catalog and falls back with a notice. Built-in colormaps by id, imported
+ones whole. Names only, never the bucket or catalog positions. Not saved: panes open or closed, the legend's
+position. Next: link sizes (stage 2), then a "Copy link" button (stage 3).
 The Pages workflow exists but has not run on GitHub yet (see Deploy).
 
 **Removed (2026-11-17):** the trame/ParaView server and its iframe viewport, and the earlier analysis/layout grid

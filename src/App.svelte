@@ -3,9 +3,10 @@
   import { nodeKey, openNode, type Catalog } from './data/catalog';
   import type { Dataset } from './data/cmip6';
   import { createTree } from './data/tree';
-  import { colormaps, findColormap, importColormaps, removeColormap } from './state/colormaps.svelte';
+  import { addImported, colormaps, findColormap, importColormaps, removeColormap } from './state/colormaps.svelte';
   import { add, focused, MAX_GLOBES, pick, remove, timed } from './state/globes';
-  import { COLUMN_MULTIPLIER, COLUMN_SCALE, STIPPLE_SIZE, shared } from './state/shared.svelte';
+  import { COLUMN_MULTIPLIER, COLUMN_SCALE, DEFAULTS, STIPPLE_SIZE, shared } from './state/shared.svelte';
+  import { isSavedView, restore, save, type View } from './state/snapshot';
   import { draggable, type Offset } from './ui/draggable';
   import DataTree from './ui/DataTree.svelte';
   import MetricPane from './ui/MetricPane.svelte';
@@ -17,7 +18,7 @@
   import { download, fieldPng } from './viewports/exportPng';
   import { screenshot } from './ui/screenshot';
   import { bakeLut, LUT_SIZE, reversed, type Colormap } from './viewports/colormaps';
-  import { FILL, globeStage, type Cell } from './viewports/globeStage';
+  import { FILL, globeStage, START, type Cell } from './viewports/globeStage';
   import { timeline } from './viewports/timeline';
 
   // Globes side by side with floating panels (docs/llm/MULTI_GLOBE_PLAN.md): a pane of the focused globe's metrics on
@@ -145,6 +146,50 @@
       say(`Could not import ${file.name}: ${e instanceof Error ? e.message : e}`, true);
     }
   };
+  // Saved views (src/state/snapshot.ts): the globes' picks and years, the settings, colormaps (imported ones whole)
+  // and the globes' orientation and zoom, which the stage reports and sets through events on its canvas.
+  const stageCanvas = () => main.querySelector<HTMLCanvasElement>('.stage canvas')!;
+  const saveView = () => {
+    const view = new Promise<View>((done) => stageCanvas().dispatchEvent(new CustomEvent('view', { detail: done })));
+    view.then((v) => {
+      const file = save($state.snapshot(shared), v, catalog.dataset?.label);
+      download(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }), `hydroviewer-view-${metric.id}-${focus.year}.json`);
+    });
+  };
+  const openView = (name: string, json: unknown) => {
+    try {
+      const r = restore(json, {
+        catalog,
+        years,
+        maxGlobes: max,
+        limits: { stippleSize: STIPPLE_SIZE, columnScale: COLUMN_SCALE, columnMultiplier: COLUMN_MULTIPLIER },
+        defaults: DEFAULTS,
+        view: START,
+        initial: tree.initial().selection,
+        findColormap,
+      });
+      const { view, imports, warnings, ...state } = r;
+      if (imports.length) addImported(imports);
+      Object.assign(shared, state, { globes: r.globes.map((g) => ({ ...g, node: '' })) }); // nodes follow as they load
+      stageCanvas().dispatchEvent(new CustomEvent('setview', { detail: view }));
+      say([`Opened ${name}.`, ...warnings].join(' '), warnings.length > 0);
+    } catch (e) {
+      say(`Could not open ${name}: ${e instanceof Error ? e.message : e}`, true);
+    }
+  };
+  const readJson = async (file: File) => {
+    try {
+      return JSON.parse(await file.text()) as unknown;
+    } catch {
+      return undefined;
+    }
+  };
+  // A file from the menu or dropped on the page: a saved view, or else a colormap export.
+  const openFile = async (file: File) => {
+    const json = await readJson(file);
+    if (isSavedView(json)) openView(file.name, json);
+    else importFile(file);
+  };
   const removeMap = (id: string) => {
     removeColormap(id);
     if (shared.colormap.id === id) shared.colormap = colormaps.builtIn[0];
@@ -229,7 +274,7 @@
     const file = e.dataTransfer?.files[0];
     if (!file) return;
     e.preventDefault();
-    importFile(file);
+    openFile(file);
   }}
 >
   <div class="stage">
@@ -321,7 +366,15 @@
         reversed={shared.reverse}
         onchange={(c) => (shared.colormap = c!)}
       />
-      <SettingsMenu onDownloadPng={downloadPng} onImport={importFile} imported={colormaps.imported} onRemove={removeMap} onAbout={() => about.show()}>
+      <SettingsMenu
+        onDownloadPng={downloadPng}
+        onSaveView={saveView}
+        onOpenView={async (file) => openView(file.name, await readJson(file))}
+        onImport={importFile}
+        imported={colormaps.imported}
+        onRemove={removeMap}
+        onAbout={() => about.show()}
+      >
         <label class="setting switch">
           Reverse colormap
           <input type="checkbox" role="switch" bind:checked={shared.reverse} />
