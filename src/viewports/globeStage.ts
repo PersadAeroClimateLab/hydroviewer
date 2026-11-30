@@ -6,13 +6,15 @@ import { reversed } from './colormaps';
 import { createGlobe, globeKit, LIGHT, toXyz } from './globe';
 import { softLimit, solveGrab } from './grab';
 import { layout, type Cell } from './grid';
+import type { View } from '../state/snapshot';
 import type { Viewport } from './types';
 
 export type { Cell };
 
 const FOV = 30;
 export const FILL = 0.78; // share of a cell's shorter side the globe spans at the start
-const START = { lon: 15, lat: 12 }; // what faces the camera first
+// What faces the camera first, and the zoom (1: the starting distance); a saved view stores the same (snapshot.ts).
+export const START = { lon: 15, lat: 12, zoom: 1 };
 const SPIN = (2 * Math.PI) / 90_000; // radians per millisecond when it spins on its own: a turn in 90 s
 const CLICK = 4; // px a press may move and still be a click (which selects the globe) rather than a drag
 const MIN_DISTANCE = 1.25; // closest zoom, raised while columns can be higher (update)
@@ -54,7 +56,8 @@ export const globeStage = (
 
     // One camera, aimed at each cell in turn. OrbitControls only zooms (wheel, pinch), so it stays on its axis.
     const camera = new PerspectiveCamera(FOV, 1, 0.05, 50);
-    camera.position.set(0, 0, 1 / Math.sin(MathUtils.degToRad(FOV / 2)) / FILL);
+    const startDistance = 1 / Math.sin(MathUtils.degToRad(FOV / 2)) / FILL;
+    camera.position.set(0, 0, startDistance);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableRotate = false;
     controls.enablePan = false;
@@ -150,6 +153,24 @@ export const globeStage = (
       (e as CustomEvent<(png: string) => void>).detail(renderer.domElement.toDataURL('image/png'));
     };
 
+    // The view for a saved view: a `view` event on the canvas, whose detail is called with it; `setview` (detail: a
+    // view) turns and zooms there at once, stopping a flick.
+    const view = (e: Event) => {
+      const lon = MathUtils.radToDeg(-yaw);
+      (e as CustomEvent<(v: View) => void>).detail({
+        lon: ((((lon + 180) % 360) + 360) % 360) - 180,
+        lat: MathUtils.radToDeg(pitch),
+        zoom: startDistance / camera.position.length(),
+      });
+    };
+    const setView = (e: Event) => {
+      const v = (e as CustomEvent<View>).detail;
+      [yaw, pitch, spin] = [MathUtils.degToRad(-v.lon), MathUtils.degToRad(v.lat), [0, 0]];
+      camera.position.setLength(MathUtils.clamp(startDistance / v.zoom, controls.minDistance, controls.maxDistance));
+      turn();
+      redraw();
+    };
+
     // The cell under the pointer, and where the pointer's ray meets the unit sphere there, in view space.
     const canvas = renderer.domElement;
     const local = (e: PointerEvent) => {
@@ -230,6 +251,8 @@ export const globeStage = (
     canvas.addEventListener('pointerup', onUp, { signal });
     canvas.addEventListener('pointercancel', (e) => ((press = undefined), onUp(e)), { signal });
     canvas.addEventListener('capture', capture, { signal });
+    canvas.addEventListener('view', view, { signal });
+    canvas.addEventListener('setview', setView, { signal });
 
     const observer = new ResizeObserver(() => {
       const [w, h] = [el.clientWidth, el.clientHeight];

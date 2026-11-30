@@ -42,11 +42,15 @@ export const findColormap = (id: string) => [...colormaps.imported, ...colormaps
 // Adds every map in a ColorMoves file, replacing imported maps of the same name. Throws on an unusable file.
 export function importColormaps(text: string) {
   const { maps, warnings } = parseColorMoves(text, 'import:');
-  const ids = new Set(maps.map((m) => m.id));
-  const imported = [...colormaps.imported.filter((c) => !ids.has(c.id)), ...maps];
-  colormaps.imported = imported;
-  save(imported);
+  addImported(maps);
   return { maps, warnings };
+}
+
+// Keeps these maps among the imported ones (a saved view carries its imported maps), replacing any of the same name.
+export function addImported(maps: Colormap[]) {
+  const ids = new Set(maps.map((m) => m.id));
+  colormaps.imported = [...colormaps.imported.filter((c) => !ids.has(c.id)), ...maps];
+  save(colormaps.imported);
 }
 
 export function removeColormap(id: string) {

@@ -64,3 +64,9 @@ export const shared = $state<{
 });
 
 export type SharedState = typeof shared;
+
+// The settings as the page starts, for whatever a saved view lacks (src/state/snapshot.ts).
+export const DEFAULTS = (({ metric, colormap, reverse, columnColormap, stipple, stippleSize, columnScale, columnMultiplier, spin }) => ({
+  metric, colormap, reverse, columnColormap, stipple, stippleSize, columnScale, columnMultiplier, spin,
+  thresholds: {}, ranges: {}, columnRanges: {},
+}))($state.snapshot(shared));
