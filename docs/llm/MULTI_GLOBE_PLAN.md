@@ -30,9 +30,9 @@ selected: number[]; // globe ids; the last one is the focus (timeline series, tr
 
 | Shared by all globes (one legend) | Per globe |
 |---|---|
-| metric, colormap, colour range (`ranges`), stippled statistic, threshold, dot size, column height and colours, spin, orientation and zoom (D3) | node (scenario, model, member), year |
+| metric, colormap, color range (`ranges`), stippled statistic, threshold, dot size, column height and colors, spin, orientation and zoom (D3) | node (scenario, model, member), year |
 
-The colour range and stippling stay common on purpose: side-by-side comparison only works on one colour scale.
+The color range and stippling stay common on purpose: side-by-side comparison only works on one color scale.
 The legend's wording comes from the focused globe's dataset ("spread of 8 models" vs "of 50 members").
 
 `App` keeps a dataset per node key (`Map<string, Promise<Dataset>>`; `openNode` already opens each store once), so
@@ -155,7 +155,7 @@ both from the tree pane as well as the grid). b and c are not planned.
 | # | Question | Decided |
 |---|---|---|
 | D1 | One renderer with scissor cells, or one renderer per globe? | One renderer (measured: 16-context limit, silent loss) |
-| D2 | Shared vs per globe | Only node and year per globe; metric, colours, range, stippling shared (one legend) |
+| D2 | Shared vs per globe | Only node and year per globe; metric, colors, range, stippling shared (one legend) |
 | D3 | Globes rotate and zoom together, or each on its own? | Together |
 | D4 | Selection | Click selects one (again on the only selected one: none), Shift/Ctrl/Cmd-click toggles; the last selected is the focus |
 | D5 | With nothing selected | The timeline moves all globes |

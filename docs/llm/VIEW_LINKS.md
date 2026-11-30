@@ -19,7 +19,7 @@ Encodings, each adding to the one before from "changes only" on:
   when the app's defaults change); `format` and `dataset` dropped; globes always written.
 - **short keys**: one- or two-letter keys, globes as `[scenario, model, member, year]`, view as `[lon, lat, zoom]`.
 - **rounded** (lossy, below what anyone sees): view to 0.01° (about 1 km) and zoom to 0.001, slider values to 4
-  significant digits, imported colormap points to 3 decimals (finer than a 1/255 colour step).
+  significant digits, imported colormap points to 3 decimals (finer than a 1/255 color step).
 - **no deflate**: the rounded short form as URL-escaped JSON, readable but larger.
 - **catalog positions**: scenario, model and member as indices into the catalog. Breaks when the catalog changes, so
   it conflicts with the names-only decision; for comparison only.
@@ -82,7 +82,7 @@ names: the catalog can grow. Imported colormaps travel by name only. On top of t
   needs `v2`. About 15% shorter.
 - **Built-in colormap ids** as their place in a list: up to ~50 characters when a long id is used
   (`structured/DivBgrayYellowmud` → `34`). The list must then be append-only and committed (a sorted list shifts
-  when a map is added); a mistake shows the wrong colours without any warning, where a stale name gives a notice.
+  when a map is added); a mistake shows the wrong colors without any warning, where a stale name gives a notice.
 - Example (six globes, everything moved), before deflate:
   `[1,[["ssp126","","",2025],["ssp245","CanESM5","",2025],…],2,[2,3],"rx1day",34,1,19,"agreement",1.5,0.13,4,
   {"pr/agreement":0.835,…},{"pr":[0.42,9.3],…},{"rx1day":[0,120.5]},[-97.25,31.12,1.783],0]`. What is left is
@@ -95,7 +95,7 @@ names: the catalog can grow. Imported colormaps travel by name only. On top of t
 - Built-in colormaps by their place in an append-only list; booleans 0/1; fields by position; rounding as measured.
 - **Imported colormaps are never in a link**, an accepted limitation: a link carries only the map's id
   (`import:<name>`). Where the opener has imported a map of that name it is used; otherwise the map falls back to
-  viridis (column colours to "Same as map") with the notice `Colormap "…" is not imported.` Saved files still
+  viridis (column colors to "Same as map") with the notice `Colormap "…" is not imported.` Saved files still
   carry imported maps whole.
 - Links are 32 characters for the default view and about 360 for six globes with everything moved, plus the page's
   address: within every limit found, including comfortable QR codes (about 800).
@@ -152,6 +152,7 @@ pasted into an open tab applies on `hashchange`. See `CLAUDE.md` (Saved views).
 | 13 | columnRanges | as field 12 | `{}` | no: data keys |
 | 14 | view | `[lon, lat, zoom]`: lon and lat to 0.01°, zoom to 0.001 | `[15, 12, 1]` | no |
 | 15 | spin | `0` or `1` | `1` | yes: boolean |
+| 16 | background | `"rrggbb"` (hex, no `#`); appended 2026-11-30, so earlier links get the default | `null` (the theme's gradient) | no |
 
 Not in a link: the saved file's `format` and `dataset`, imported colormaps' points, panes open or closed, the legend's
 position.

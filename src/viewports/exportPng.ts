@@ -2,7 +2,7 @@ import type { Field } from '../data/cmip6';
 import { bakeLut, lutColor, type Colormap } from './colormaps';
 
 // The field as an equirectangular PNG, one pixel per grid cell (north up, longitude -180 to 180 left to
-// right), coloured like the globe: same range, same colormap, no shading or coastlines.
+// right), colored like the globe: same range, same colormap, no shading or coastlines.
 export function fieldPng(f: Field, colormap: Colormap, [vmin, vmax]: [number, number]): Promise<Blob> {
   const lut = bakeLut(colormap);
   const canvas = document.createElement('canvas');

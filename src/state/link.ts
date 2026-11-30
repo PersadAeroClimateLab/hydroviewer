@@ -48,6 +48,7 @@ const V1: [keyof SavedView, unknown][] = [
   ['columnRanges', {}],
   ['view', [15, 12, 1]], // [lon, lat, zoom]
   ['spin', 1], // 0 or 1
+  ['background', null], // 'rrggbb' (no '#'); null: the theme's default. Appended 2026-11-30
 ];
 
 // Rounding below what anyone sees: lon and lat to 0.01° (about 1 km), zoom to 0.001, slider values to 4 significant
@@ -82,6 +83,7 @@ function toV1(v: SavedView): unknown[] {
     columnRanges: roundAll(v.columnRanges),
     view: [r(v.view.lon, 2), r(v.view.lat, 2), r(v.view.zoom, 3)],
     spin: +v.spin,
+    background: v.background?.slice(1) ?? null,
   };
   const out = V1.map(([key, fallback]) => (JSON.stringify(value[key]) === JSON.stringify(fallback) ? null : value[key]));
   while (out.length && out.at(-1) === null) out.pop();
@@ -116,6 +118,7 @@ function fromV1(t: unknown[]): SavedView {
     columnRanges: field(13) as Record<string, [number, number]>,
     view: { lon, lat, zoom },
     spin: field(15) === 1,
+    background: typeof field(16) === 'string' ? `#${field(16)}` : null,
   };
 }
 

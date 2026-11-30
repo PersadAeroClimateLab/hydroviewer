@@ -40,7 +40,7 @@ export const globeStage = (
   mount(el, initial) {
     const renderer = new WebGLRenderer({ alpha: true, antialias: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.outputColorSpace = LinearSRGBColorSpace; // the colormap already holds display colours
+    renderer.outputColorSpace = LinearSRGBColorSpace; // the colormap already holds display colors
     el.append(renderer.domElement);
     const kit = globeKit(renderer, initial.stippleSize);
     const globes = new Map<number, ReturnType<typeof createGlobe>>();

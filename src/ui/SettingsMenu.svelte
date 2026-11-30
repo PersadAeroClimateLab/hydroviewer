@@ -132,6 +132,8 @@
     top: calc(100% + 10px);
     right: -8px;
     width: 280px;
+    max-height: calc(100dvh - 80px); /* scrolls on short screens */
+    overflow-y: auto;
     padding: 4px;
     background: color-mix(in srgb, var(--bg) 92%, transparent);
     backdrop-filter: blur(8px);

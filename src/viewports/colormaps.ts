@@ -1,5 +1,5 @@
-// A colormap as SciVisColor ColorMoves (and ParaView) describe one: colours at positions x in 0..1 across the
-// colour range, blended in Lab or RGB. Everything that colours data (globe shader, colour bar, PNG export)
+// A colormap as SciVisColor ColorMoves (and ParaView) describe one: colors at positions x in 0..1 across the
+// color range, blended in Lab or RGB. Everything that colors data (globe shader, color bar, PNG export)
 // samples one lookup table baked from it, so they always agree.
 export type Rgb = [number, number, number]; // 0..1, sRGB
 
@@ -39,7 +39,7 @@ export function labToRgb([l, a, b]: Rgb): Rgb {
   return lin.map((c) => Math.min(1, Math.max(0, fromLinear(c)))) as Rgb;
 }
 
-// RGBA bytes, LUT_SIZE entries from x = 0 to 1. Outside the first and last points the end colours hold.
+// RGBA bytes, LUT_SIZE entries from x = 0 to 1. Outside the first and last points the end colors hold.
 // About a millisecond, so it is simply redone when needed.
 export function bakeLut(c: Colormap): Uint8Array {
   const lut = new Uint8Array(LUT_SIZE * 4);
@@ -64,7 +64,7 @@ export const reversed = (c: Colormap): Colormap => ({
   points: c.points.map((p) => ({ x: 1 - p.x, rgb: p.rgb })).reverse(),
 });
 
-// The lookup-table colour at t in [0, 1] (nearest entry), as 0..255 RGB.
+// The lookup-table color at t in [0, 1] (nearest entry), as 0..255 RGB.
 export function lutColor(lut: Uint8Array, t: number): number[] {
   const i = Math.round(Math.min(1, Math.max(0, t)) * (LUT_SIZE - 1)) * 4;
   return [lut[i], lut[i + 1], lut[i + 2]];

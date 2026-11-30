@@ -11,8 +11,8 @@ const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f)
 
 test('every built-in colormap file holds one clean map spanning 0 to 1', () => {
   // Fails if a file added to the folder would ship broken: unparsable, a warning the user would never see (opacity,
-  // an unknown colour space, indexed lookup), or points that stop short of either end, so the colour bar's ends
-  // would repeat the last colour instead of the map's own.
+  // an unknown color space, indexed lookup), or points that stop short of either end, so the color bar's ends
+  // would repeat the last color instead of the map's own.
   assert.ok(files.length >= 49, `only ${files.length} files`);
   for (const f of files) {
     const { maps, warnings } = parseColorMoves(readFileSync(new URL(f, dir), 'utf8'));
@@ -25,7 +25,7 @@ test('every built-in colormap file holds one clean map spanning 0 to 1', () => {
 
 test('a reversed map is the original mirrored, hard steps included', () => {
   // Fails if reversing mirrors the positions but not the order of points that share one (a discrete map's steps
-  // would then each show a sliver of the wrong colour), or shifts the map, so the reversed colour bar and globe
+  // would then each show a sliver of the wrong color), or shifts the map, so the reversed color bar and globe
   // would not be the original read from the other end. Entries exactly on a step may fall either side.
   for (const f of ['viridis.json', 'discrete/4DisBlGr1.json', 'discrete/7forT.json']) {
     const map = parseColorMoves(readFileSync(new URL(f, dir), 'utf8')).maps[0];

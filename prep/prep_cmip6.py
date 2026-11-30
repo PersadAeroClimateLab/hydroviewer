@@ -49,7 +49,7 @@ def dummy_uncertainty(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
 def aggregates(values: np.ndarray, year: int, lat: np.ndarray) -> dict[str, tuple]:
     """Statistics over the whole years in `values` (time, lat, lon), mm/day, as xarray variables.
 
-    Maps are (lat, lon) and carry `display_range` (the colour scale the browser uses as is); series
+    Maps are (lat, lon) and carry `display_range` (the color scale the browser uses as is); series
     are 1D over their own coordinate (`year`, `bin`, `lat`). All carry `period`. Annual means are plain means
     of the 12 months (not weighted by month length); global means and areas are weighted by cos(lat).
     """
@@ -97,7 +97,7 @@ def aggregates(values: np.ndarray, year: int, lat: np.ndarray) -> dict[str, tupl
             f32(wettest_global),
             {"units": "mm day-1", "long_name": "Global-mean wettest month", "period": period},
         ),
-        # Bars coloured like the wettest-month map, so it shares that map's display range.
+        # Bars colored like the wettest-month map, so it shares that map's display range.
         "pr_wettest_month_hist": (
             ("bin",),
             f32(100 * share / area.sum()),

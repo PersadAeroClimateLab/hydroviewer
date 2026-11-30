@@ -94,28 +94,28 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   globe only sets a uniform. Per globe (`createGlobe()`):
   - stippling: in the fragment shader, dots fixed to the surface on rows `shared.stippleSize` degrees apart (a Dot
     size slider in the gear menu, 1–6°, default 2.5°; radius a fifth of the spacing, so bigger dots, fewer of them,
-    same stippled area), fewer per row toward the poles, each whole: threshold and ink (dark on light colours,
+    same stippled area), fewer per row toward the poles, each whole: threshold and ink (dark on light colors,
     light on dark) decided at its centre.
   - columns (2026-11-18, replacing the elevation relief): a radial 8-sided prism through each dot, as wide as the
     dot, from just under the surface to `value / top of display range` (clamped at 1) × `shared.columnScale` ×
     `shared.columnMultiplier` of the radius (a Column height slider in the gear menu, 0–20%, default 8%, times an
-    integer multiplier from − / + buttons, ×1–×10; 0 leaves dots only; both disabled with stippling off). Coloured
+    integer multiplier from − / + buttons, ×1–×10; 0 leaves dots only; both disabled with stippling off). Colored
     with the field at the dot's centre, through the surface's colormap or one of their own (`shared.columnColormap`,
-    Column colours in the gear menu, "Same as map" = null; a second lookup table on the column material; while it
-    differs from the surface's, the legend adds a colour bar for the columns), sides lit from the upper left. One instanced draw of every dot centre
+    Column colors in the gear menu, "Same as map" = null; a second lookup table on the column material; while it
+    differs from the surface's, the legend adds a color bar for the columns), sides lit from the upper left. One instanced draw of every dot centre
     (`dotCentres()`, the shader's layout; at most 41k at 1°); the vertex shader reads the statistic and collapses
     those below the threshold, so threshold, height and a year step only set uniforms or refill the texture. A new
     geometry per dot size (three fixes an instanced geometry's largest instance count when first drawn). The closest
     zoom (`controls.minDistance`) stays 0.05 outside the tallest columns. Grabbing intersects the unit sphere.
-  The PNG export has neither (colour only).
+  The PNG export has neither (color only).
 - **Timeline** (`timeline.ts`, bottom): the focused globe's global mean 1950–2100 as a Plot line with a draggable
   year needle at its year (also a keyboard slider) and ◀ ▶ buttons stepping one year, both setting the year of the
   selected globes (all when none is; they snap to one year); small accent ticks on the axis mark the other globes'
   years. The series is loaded by node key (not the focused `dataset`, which follows a moment later). Over the node's plume (`Series.plume`, faint lines:
   its ensemble's members for an ensemble or member, the scenario's models' ensemble means for the multi-model mean;
   read whole per metric from the series store `members.zarr`, `seriesRows()` in `catalog.ts`). The selected member
-  (the focused globe's `selection.member`, also one without maps) is drawn in the accent colour, and the line nearest the pointer
-  (within 6 px at its year) in the text colour, named with its value top right; both are an SVG overlay redrawn on
+  (the focused globe's `selection.member`, also one without maps) is drawn in the accent color, and the line nearest the pointer
+  (within 6 px at its year) in the text color, named with its value top right; both are an SVG overlay redrawn on
   its own (`mark()`), not the chart.
 - **Copy link** (top right, left of the camera): copies a link to the view (Saved views below) and says so in a
   notice (naming any imported colormap in use, which others must import themselves).
@@ -127,17 +127,24 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   an image while html-to-image renders `main`, then cropped to the cells, legend and timeline. The legend panel keeps
   its on-screen height, so a little space is left where its range slider was.
 - **Colormap** picker (`src/ui/ColormapPicker.svelte`, top right with no word beside it since 2026-11-30, also the
-  gear menu's Column colours with a "Same as map" entry): a button and a listbox, not a native select (which cannot show images in every browser), each entry with
+  gear menu's Column colors with a "Same as map" entry): a button and a listbox, not a native select (which cannot show images in every browser), each entry with
   a preview swatch (`src/ui/swatch.ts`: the map's `bakeLut()` table as an image URL, cached by content so a
-  re-imported map under the same name gets a new one; pixel-identical to the legend's colour bar), imported maps
+  re-imported map under the same name gets a new one; pixel-identical to the legend's color bar), imported maps
   under their own heading; arrow keys, Home/End, Enter or Space, Escape (closes only the list, not the gear menu)
   and an outside click. On phones the button shows the swatch only. **Reverse colormap** (a switch at the top of the
   gear menu, `shared.reverse`, off by default, 2026-11-30): `reversed()` in `src/viewports/colormaps.ts` mirrors the
   points (keeping hard steps' order), applied where the map is drawn: the globe stage (and so the columns while they
-  follow the map, not a colormap of their own), the legend's colour bar, the PNG export (file name ends
+  follow the map, not a colormap of their own), the legend's color bar, the PNG export (file name ends
   `-reversed`) and the picker button's swatch (flipped; the list's stay as the maps are). And the **settings gear** (top right; its menu downloads the field as an
-  equirectangular PNG, one pixel per cell, `exportPng.ts`, saves and opens views, and imports colormaps), **colour bar** (bottom left, a
-  canvas drawn from the same lookup table as the globe). Under each colour bar (the map's, and the columns' while
+  equirectangular PNG, one pixel per cell, `exportPng.ts`, saves and opens views, and imports colormaps; below Reset legend position and above Download PNG,
+  **Background Color**: `shared.background`, the stage's color behind the globes, flat, with a Default button back to
+  the theme's soft gradient (null); applied by overriding `--stage-inner` and `--stage-outer` on `main`, so the
+  camera's PNG, which fills with `--stage-inner`, matches. Its swatch opens `src/ui/ColorPicker.svelte` in place in
+  the menu (not a floating window, which the scrolling menu would clip; not the native color input, whose system
+  dialog has a confirm button and cannot be changed): a hue and saturation wheel, a brightness slider and the hex
+  code, each change applied at once; Escape closes only it. The tools panel sits above the timeline, and above the
+  legend while its menu is open; the menu scrolls on short screens), **color bar** (bottom left, a
+  canvas drawn from the same lookup table as the globe). Under each color bar (the map's, and the columns' while
   they have their own colormap) a double slider (`src/ui/RangeSlider.svelte`: two overlaid native range inputs, only
   the thumbs take the pointer, kept a step apart) moves its min and max within the metric's display range (metrics
   have no `actual_range` yet, so it cannot widen past it); moved ranges live in `shared.ranges` and
@@ -154,9 +161,9 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   `tests/colormaps.test.ts` checks every file and that a reversed map mirrors its original. Users
   import their own through the gear menu or by dropping a file on the page; those live in localStorage
   (`src/state/colormaps.svelte.ts`). `bakeLut()` in `src/viewports/colormaps.ts` blends the points in Lab or RGB
-  into one 1024-entry table that the globe shader, colour bars and PNG all sample. Opacity is ignored.
+  into one 1024-entry table that the globe shader, color bars and PNG all sample. Opacity is ignored.
 
-Shared state is `{ colormap, reverse, metric, insetLeft, insetTop, insetBottom, spin, globes, focus, selected, stipple, columnScale, columnMultiplier, columnColormap, stippleSize, thresholds, ranges, columnRanges }` (`src/state/shared.svelte.ts`; the colormap object itself, so viewports need no
+Shared state is `{ colormap, reverse, background, metric, insetLeft, insetTop, insetBottom, spin, globes, focus, selected, stipple, columnScale, columnMultiplier, columnColormap, stippleSize, thresholds, ranges, columnRanges }` (`src/state/shared.svelte.ts`; the colormap object itself, so viewports need no
 registry). Next: real data in the same layout as the mock (prep for CMIP6 writing `catalog.json` and annual
 metrics from daily `pr`; model set decided 2026-11-19: 10 models in all four SSPs, at most 10
 members each, `docs/llm/DATA_VOLUME.md` §4b; built 2026-11-20 into `.../cmip6-full`, served in dev with `CMIP6_DIR` and loads in the app;
@@ -166,7 +173,8 @@ keeps the old ranges until regenerated). No URL-hash state yet.
 **Saved views** (branch `saved-state`, `DEV_PLAN.md` phase 10): the gear menu's **Save view…** downloads
 `hydroviewer-view-<metric>-<year>.json` and **Open view…** (or dropping the file on the page; told from a colormap
 export by its `format`) restores it. `src/state/snapshot.ts` (plain functions, tested in `tests/snapshot.test.ts`):
-`save()` writes every globe's pick and year, focus and selection, every setting in `shared` except the insets, and
+`save()` writes every globe's pick and year, focus and selection, every setting in `shared` except the insets
+(including the background color), and
 the view (`lon`, `lat`, `zoom`, read from and set on the stage's canvas through `view` and `setview` events);
 `restore()` checks every name against the catalog and falls back with a notice. Built-in colormaps by id, imported
 ones whole. Names only, never the bucket or catalog positions. Not saved: panes open or closed, the legend's

@@ -28,7 +28,7 @@ import type { Globe } from '../state/globes';
 import type { SharedState } from '../state/shared.svelte';
 import { bakeLut, LUT_SIZE, type Colormap } from './colormaps';
 
-const AMBIENT = 0.5; // share of the colour kept on surfaces facing away from the light
+const AMBIENT = 0.5; // share of the color kept on surfaces facing away from the light
 // Light from the upper left of the camera, the usual hillshade direction: column sides read as light and shadow,
 // which a light from the camera itself would show only faintly face-on.
 export const LIGHT = new Vector3(-0.45, 0.5, 0.74).normalize();
@@ -36,7 +36,7 @@ export const LIGHT = new Vector3(-0.45, 0.5, 0.74).normalize();
 const DOT_RADIUS = 0.2;
 const COLUMN_SIDES = 8;
 
-// Shared by the surface and the columns: the field's colour, the stipple statistic and the light.
+// Shared by the surface and the columns: the field's color, the stipple statistic and the light.
 const commonGlsl = /* glsl */ `
   uniform sampler2D field;
   uniform sampler2D lut;
@@ -55,7 +55,7 @@ const commonGlsl = /* glsl */ `
     return ${AMBIENT.toFixed(2)} + ${(1 - AMBIENT).toFixed(2)} * max(dot(n, light), 0.0);
   }
 `;
-// Longitude and latitude come from the sphere position (lon 0 at +z, lon 90 at +x, north at +y), so colours
+// Longitude and latitude come from the sphere position (lon 0 at +z, lon 90 at +x, north at +y), so colors
 // are exact at any mesh resolution, with no pinching at the poles.
 const vertexShader = /* glsl */ `
   uniform float lift; // coastlines sit just above the surface
@@ -73,7 +73,7 @@ const fragmentShader = /* glsl */ `
 
   // A stipple dot: rgba with alpha 1 inside a dot whose centre cell is at or above the threshold, 0 elsewhere
   // (edges antialiased). Dots are fixed to the surface, so they turn with the globe, and each is whole: the
-  // threshold and the ink (dark on light colours, light on dark) are decided at its centre, not per pixel.
+  // threshold and the ink (dark on light colors, light on dark) are decided at its centre, not per pixel.
   // dotCentres() lays out the same centres for the columns.
   vec4 stippleDot(float lon, float lat) {
     float sp = stippleSpacing;
@@ -105,7 +105,7 @@ const fragmentShader = /* glsl */ `
 // A column through each stipple dot (one instance per dot centre, lon and lat in radians), standing
 // radially from just under the surface to 1 + scale × value / top of the display range (clamped there), as wide as
 // the dot. Below the threshold, or with no height, it collapses to a point and draws nothing, so the threshold,
-// height and a new year only change uniforms and the texture. Coloured with the field at its centre.
+// height and a new year only change uniforms and the texture. Colored with the field at its centre.
 const columnVertex = /* glsl */ `
   ${commonGlsl}
   attribute vec2 centre;
@@ -221,7 +221,7 @@ export function globeKit(renderer: WebGLRenderer, spacing: number) {
   const kit = {
     renderer,
     uniforms,
-    sphere: new SphereGeometry(1, 96, 48), // colours are per pixel, so a coarse mesh will do
+    sphere: new SphereGeometry(1, 96, 48), // colors are per pixel, so a coarse mesh will do
     halo: new SphereGeometry(HALO, 64, 32),
     haloMaterial: new ShaderMaterial({
       vertexShader: haloVertex,
@@ -337,7 +337,7 @@ export function createGlobe(kit: GlobeKit, metrics: (node: string) => Metric[] |
     if (!settings || !showing) return;
     // The stipple threshold: the statistic's default unless moved (shared `thresholds`).
     const t = stippled ? (settings.thresholds[stippled.key] ?? stippled.fallback) : 0;
-    // Colour ranges: the metric's (from its field) unless moved (shared `ranges`, `columnRanges`); the columns
+    // Color ranges: the metric's (from its field) unless moved (shared `ranges`, `columnRanges`); the columns
     // follow the map's range unless they have a colormap of their own.
     const map = settings.ranges[showing.id] ?? showing.range;
     const ownMap = Boolean(settings.columnColormap) && settings.columnColormap!.id !== settings.colormap.id;
