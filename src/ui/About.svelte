@@ -36,7 +36,8 @@
   {/if}
   <p>
     Coastlines: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> (public
-    domain). Colormaps viridis and magma: Nathaniel J. Smith and Stéfan van der Walt (CC0); imported maps in
+    domain). Colormaps viridis and magma: Nathaniel J. Smith and Stéfan van der Walt (CC0); all others built in:
+    Francesca Samsel; imported maps in
     <a href="https://sciviscolor.org/" target="_blank" rel="noopener">SciVisColor</a> ColorMoves format.
   </p>
   <p class="built">Built with Svelte, three.js, Observable Plot and zarrita.</p>

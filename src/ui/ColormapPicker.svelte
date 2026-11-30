@@ -24,11 +24,12 @@
 
   const uid = $props.id();
   const entries = $derived([
-    ...(none ? [{ name: none, map: null }] : []),
-    ...colormaps.builtIn.map((map) => ({ name: map.name, map })),
-    ...colormaps.imported.map((map) => ({ name: map.name, map })),
+    ...(none ? [{ name: none, map: null, group: undefined }] : []),
+    ...colormaps.builtIn.map((map) => ({ name: map.name, map, group: map.group })),
+    ...colormaps.imported.map((map) => ({ name: map.name, map, group: 'Imported' })),
   ]);
-  const firstImported = $derived(entries.length - colormaps.imported.length);
+  // A heading wherever the group changes (none above viridis, magma and the "none" entry).
+  const heading = (i: number) => (entries[i].group !== entries[i - 1]?.group ? entries[i].group : undefined);
   const selected = $derived(Math.max(0, entries.findIndex((e) => (e.map?.id ?? '') === (value?.id ?? ''))));
 
   let open = $state(false);
@@ -100,7 +101,7 @@
       onkeydown={key}
     >
       {#each entries as entry, i (entry.map?.id ?? '')}
-        {#if i === firstImported && colormaps.imported.length}<div class="group" aria-hidden="true">Imported</div>{/if}
+        {#if heading(i)}<div class="group" aria-hidden="true">{heading(i)}</div>{/if}
         <!-- svelte-ignore a11y_click_events_have_key_events: the list handles the keys (aria-activedescendant) -->
         <div
           id="{uid}-{i}"
