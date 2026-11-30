@@ -108,6 +108,10 @@ fragment is `#v<version>=<payload>`; the payload is the version's field list as 
 Decoding gives a `SavedView` (`src/state/snapshot.ts`), which `restore()` checks against the page's catalog exactly as
 it checks a file, so a link names no bucket and a stale name falls back with a notice.
 
+In the app (stage 3): the **Copy link** button left of the camera writes `<page address without its query>#v1=…` to
+the clipboard; a page opened from a link opens the link's focused globe first, then applies the whole view; a link
+pasted into an open tab applies on `hashchange`. See `CLAUDE.md` (Saved views).
+
 ### Versioning rules
 
 - A released version's tables (field order, defaults, value encodings) are **frozen**. `tests/link.test.ts` pins a

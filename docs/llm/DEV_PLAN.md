@@ -256,9 +256,13 @@ Next:
     rounding; imported colormaps never in a link (only their id; without that map the opener gets viridis and a
     notice). The versioned link schema is `src/state/link.ts` (`encodeLink()`, `decodeLink()`), specified with its
     versioning rules and where indices are used in `docs/llm/VIEW_LINKS.md` ("Link schema"), frozen by
-    `tests/link.test.ts`: 32 characters for the default view, about 360 for six globes with everything moved. Stage 3: a "Copy
-    link" button (decided: a button, no live address-bar sync), the view in the URL fragment (`#…`, never sent to a
-    server), read by `main.ts` before the first globe is set up; the link names no bucket, the app resolves it.
+    `tests/link.test.ts`: 32 characters for the default view, about 360 for six globes with everything moved. Stage 3 (built 2026-11-30, branch `view-links`): a "Copy
+    link" button left of the camera (decided: a button, no live address-bar sync) copies the page's address without
+    its query plus `#v1=…`; `main.ts` reads the fragment before the first globe is set up and opens the link's focused
+    globe first (no default data fetched), then App applies the view as it opens a file; a later `hashchange` (a link
+    pasted into the open tab) applies too. The fragment is left in the address bar. Checked in the browser: a
+    three-globe link opened, copied back with the button and reopened identically; a pasted default-view link; a
+    damaged link (default view and a notice); phone width.
 
 ## 9. Open questions
 

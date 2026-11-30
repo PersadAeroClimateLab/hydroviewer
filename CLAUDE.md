@@ -16,8 +16,9 @@ decided; stages 1–2 built: selection, per-globe years, a grid fitted to 1–6 
 stage of three.js globes side by side (`src/viewports/globeStage.ts`, one `globe.ts` per globe) with floating
 panels, on **mock data read from the bucket** (a multi-model, multi-scenario ensemble of analytic 360 × 180 annual
 fields for 1950–2100 written by `prep/make_mock.py`; see Data path). `main.ts` loads the bucket's `catalog.json`
-(`loadCatalog()`), sets up one globe on the tree's first selection (the SSP2-4.5 multi-model mean), opens it
-(`openNode()` in `src/data/catalog.ts`) and then mounts `App` with it and its years; if that fails the page shows only
+(`loadCatalog()`), sets up one globe on the tree's first selection (the SSP2-4.5 multi-model mean), or on a view
+link's focused globe when the page was opened from one (`#v1=…`, see Saved views), opens it (`openNode()` in
+`src/data/catalog.ts`) and then mounts `App` with it, its years and the link, whose view App then applies; if that fails the page shows only
 the error. More globes come from the tree chip's +. Each globe (`shared.globes`: `{ id, selection, node, year }`, rules in
 `src/state/globes.ts`, tested in `tests/globes.test.ts`) has its own pick and year; `App` keeps a dataset per node key
 (`openNode`, each store and node opened once, shared by globes on one node) and sets the globe's `node` once loaded,
@@ -116,6 +117,8 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   (the focused globe's `selection.member`, also one without maps) is drawn in the accent colour, and the line nearest the pointer
   (within 6 px at its year) in the text colour, named with its value top right; both are an SVG overlay redrawn on
   its own (`mark()`), not the chart.
+- **Copy link** (top right, left of the camera): copies a link to the view (Saved views below) and says so in a
+  notice (naming any imported colormap in use, which others must import themselves).
 - **Camera** (top right, left of the Spin switch): saves a PNG (`hydroviewer-<metric>-<year>.png`, 2× pixels) of the
   globes with their labels, the legend and the timeline under a heading ("Hydroviewer · Precipitation, mm/day"),
   without the tree, metric pane, tools, menus, notices, × buttons and range sliders (all marked `data-no-shot`) or the
@@ -171,7 +174,14 @@ position. Links (stage 2): `src/state/link.ts` encodes a saved view as a fragmen
 built-in colormaps by place in the append-only `COLORMAPS`; imported maps by id only, so the opener falls back to
 viridis without them). Its schema and versioning rules are in `docs/llm/VIEW_LINKS.md` ("Link schema"): a released
 version is frozen (pinned by `tests/link.test.ts`), a new field is appended, anything else is a new version whose
-decoders for older links stay. Next: a "Copy link" button and reading the fragment on load (stage 3).
+decoders for older links stay. Stage 3: the **Copy link** button (left of the camera) copies this page's address
+without its query (a link names no bucket, so `?data=` is dropped) and `#v1=…` (`copy()` in `src/contact.ts`, with its
+fallback where the Clipboard API is missing). A page opened from a link sets up the link's focused globe first
+(`fitSelection()` in `snapshot.ts`), so the default globe's data is never fetched, then App applies the whole view
+through the same `openView()` as a file ("Opened the shared view.", or the warnings); a link pasted into an open tab
+(only the fragment changes) is applied on `hashchange`; an unreadable link leaves the default view with "Could not
+open the link: …". The fragment stays in the address bar (a reload reopens the shared view); the address bar is not
+kept in step with the view (decided: a button only).
 The Pages workflow exists but has not run on GitHub yet (see Deploy).
 
 **Removed (2026-11-17):** the trame/ParaView server and its iframe viewport, and the earlier analysis/layout grid
