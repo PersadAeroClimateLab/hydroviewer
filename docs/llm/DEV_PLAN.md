@@ -31,6 +31,7 @@ rendered in the browser with JavaScript: three.js for maps and globes, Observabl
 | Data format | Zarr v3, core codecs only (`bytes` + `gzip`) | Decided, verified | zarr-python writes it; v3 consolidated metadata works. |
 | Browser Zarr reader | zarrita.js 0.7.5 | Decided, verified | Reads v2/v3 over HTTP. Its WASM codecs (blosc, lz4, zstd) are lazy chunks our gzip data never loads. |
 | Page screenshot | html-to-image 1.11.13 | Decided 2026-11-19 | The camera button's picture (globes with labels, legend, timeline; not the tree, metric pane or tools). No browser API screenshots a page, and drawing the legend and the timeline's SVG again by hand (~200 lines, kept in step with every UI change) was the alternative. It renders the DOM through the browser (SVG foreignObject), so the picture matches the screen; ~8 kB gzipped, loaded only on the first click. It cannot copy styled pseudo-elements such as range-slider thumbs, so those are left out of the picture. |
+| GIF encoding | gifenc 1.0.3 | Decided 2026-11-30 | The camera's rotation GIF (phase 11). Browsers have no GIF encoder; gifenc (MIT, 9 KB, no dependencies, no network) quantizes to one palette and LZW-encodes frame by frame, loaded only on click. Writing our own (median cut plus LZW, about 250 lines) would gain nothing. Measured: under a second to encode 120 frames of 800 px. |
 | Bucket | Cloudflare R2, public, CORS | Planned, verified with a temporary bucket | Behaves like the emulator. |
 | trame / ParaView | **Removed** (2026-11-17) | Decided | Previously an optional iframe viewport backed by a Python VTK server, then a dev tool. Dropped to keep one renderer: no mirrored scenes, no server, no Python outside prep. Custom colormaps also need it gone (an iframe only takes initial state through its URL). Last version with it: merge `6506c10`, tag `grid-trame-archive`. |
 
@@ -268,6 +269,17 @@ Next:
     pasted into the open tab) applies too. The fragment is left in the address bar. Checked in the browser: a
     three-globe link opened, copied back with the button and reopened identically; a pasted default-view link; a
     damaged link (default view and a notice); phone width.
+11. **Rotation GIF** (branch `gif-export`, 2026-11-30): the camera button is a menu, Picture (PNG) or Rotation (GIF),
+    one full eastward turn of the globes framed like the PNG, made in the browser and downloaded (never stored).
+    Scoped with measurements (headless Chromium, software GL): encoding is fast (under 1 s for 120 frames at 800 px);
+    size decides. 60 fps is impossible in a GIF (frame delays in 1/100 s, and browsers slow anything under 20 ms to
+    100 ms), 50 fps over 12 s measured 14–17 MB at 720 px; decided 25 fps, 12 s, 720 px wide: 300 frames 1.2° apart,
+    7.6–9.2 MB for one to three globes. One palette from 8 frames spread over the turn (colors hold still from frame
+    to frame), only changed pixels written (the rest transparent), frames written as they are made (300 frames held
+    at full size would take about 375 MB). The default soft background gradient bands slightly at 256 colors; a flat
+    background color does not. Checked in the browser: 720 × 545, 300 frames of 40 ms, looping forever, three globes
+    with labels, legend, timeline and heading; Cancel partway and completion both restore the view; 81 s here with
+    software graphics (a GPU is several times faster).
 
 ## 9. Open questions
 

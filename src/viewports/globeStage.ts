@@ -152,6 +152,12 @@ export const globeStage = (
       render();
       (e as CustomEvent<(png: string) => void>).detail(renderer.domElement.toDataURL('image/png'));
     };
+    // The same for many pictures (the rotation GIF, src/ui/rotationGif.ts): `draw`'s detail is called with the canvas
+    // itself, just drawn, to copy from at once, with no PNG in between.
+    const drawTo = (e: Event) => {
+      render();
+      (e as CustomEvent<(canvas: HTMLCanvasElement) => void>).detail(renderer.domElement);
+    };
 
     // The view for a saved view: a `view` event on the canvas, whose detail is called with it; `setview` (detail: a
     // view) turns and zooms there at once, stopping a flick.
@@ -251,6 +257,7 @@ export const globeStage = (
     canvas.addEventListener('pointerup', onUp, { signal });
     canvas.addEventListener('pointercancel', (e) => ((press = undefined), onUp(e)), { signal });
     canvas.addEventListener('capture', capture, { signal });
+    canvas.addEventListener('draw', drawTo, { signal });
     canvas.addEventListener('view', view, { signal });
     canvas.addEventListener('setview', setView, { signal });
 

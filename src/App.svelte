@@ -13,12 +13,14 @@
   import DataTree from './ui/DataTree.svelte';
   import MetricPane from './ui/MetricPane.svelte';
   import About from './ui/About.svelte';
+  import CameraMenu from './ui/CameraMenu.svelte';
   import ColorPicker from './ui/ColorPicker.svelte';
   import ColormapPicker from './ui/ColormapPicker.svelte';
   import RangeSlider from './ui/RangeSlider.svelte';
   import SettingsMenu from './ui/SettingsMenu.svelte';
   import ViewportHost from './ui/ViewportHost.svelte';
   import { download, fieldPng } from './viewports/exportPng';
+  import { rotationGif } from './ui/rotationGif';
   import { screenshot } from './ui/screenshot';
   import { bakeLut, LUT_SIZE, reversed, type Colormap } from './viewports/colormaps';
   import { FILL, globeStage, START, type Cell } from './viewports/globeStage';
@@ -288,6 +290,30 @@
       shooting = false;
     }
   };
+  // The rotation GIF: the page is held still (a cover with the progress and Cancel) while the globes turn.
+  let gif = $state<{ done: number; total: number; abort: AbortController }>();
+  const saveGif = async () => {
+    const abort = new AbortController();
+    gif = { done: 0, total: 0, abort };
+    shooting = true;
+    await tick();
+    try {
+      const keep = [...main.querySelectorAll('.cell, .legend, .time')];
+      const blob = await rotationGif(
+        main,
+        keep,
+        `Hydroviewer · ${metric.name}, ${metric.units}`,
+        (done, total) => gif && Object.assign(gif, { done, total }),
+        abort.signal,
+      );
+      download(blob, `hydroviewer-${metric.id}-${focus.year}.gif`);
+    } catch (e) {
+      if (!abort.signal.aborted) say(`Could not make the GIF: ${e instanceof Error ? e.message : e}`, true);
+    } finally {
+      shooting = false;
+      gif = undefined;
+    }
+  };
   const step = (by: number) => {
     const year = Math.min(years[1], Math.max(years[0], focus.year + by));
     timed(shared).forEach((g) => (g.year = year));
@@ -396,20 +422,7 @@
           />
         </svg>
       </button>
-      <button
-        class="tool"
-        aria-label="Save a picture of the globes, legend and timeline"
-        title="Save a picture of the globes, legend and timeline (PNG)"
-        disabled={shooting}
-        onclick={savePicture}
-      >
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M9 3 7.2 5H4.5A2.5 2.5 0 0 0 2 7.5v10A2.5 2.5 0 0 0 4.5 20h15a2.5 2.5 0 0 0 2.5-2.5v-10A2.5 2.5 0 0 0 19.5 5h-2.7L15 3H9Zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"
-          />
-        </svg>
-      </button>
+      <CameraMenu busy={shooting} onPicture={savePicture} onGif={saveGif} />
       <label class="switch">
         <input type="checkbox" role="switch" bind:checked={shared.spin} />
         <span class="switch-text">Spin</span>
@@ -557,6 +570,14 @@
       <button aria-label="Next year" disabled={focus.year >= years[1]} onclick={() => step(1)}>▶</button>
     </section>
   </div>
+  {#if gif}
+    <div class="cover" data-no-shot>
+      <div class="panel making" role="status">
+        Making the GIF… {gif.total ? `${gif.done} / ${gif.total}` : ''}
+        <button class="reset" onclick={() => gif?.abort.abort()}>Cancel</button>
+      </div>
+    </div>
+  {/if}
 </main>
 
 <style>
@@ -841,6 +862,26 @@
   .reset:disabled {
     color: var(--muted);
     cursor: default;
+  }
+  /* While a GIF is made: nothing else can be touched (a drag or a new pick would change the frames still to come). */
+  .cover {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    justify-items: center;
+    align-items: start;
+    padding-top: 80px;
+    cursor: progress;
+  }
+  .making {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: default;
+  }
+  .making .reset {
+    padding: 0;
   }
   .rule {
     border-top: 1px solid var(--border);

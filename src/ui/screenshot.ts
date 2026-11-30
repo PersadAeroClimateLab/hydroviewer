@@ -2,9 +2,31 @@
 // heading; not the data tree, the metric pane, the tools or menus (anything marked `data-no-shot`). The page is
 // rendered by html-to-image (loaded on first use), which draws the DOM through the browser itself, so the picture
 // matches the screen; it is then cropped to the globes' cells, the legend and the timeline (`keep`).
-const PAD = 12; // px around what is kept
-const HEADING = 40; // px for the heading line
+export const PAD = 12; // px around what is kept
+export const HEADING = 40; // px for the heading line
 const SCALE = 2; // pixels per CSS px
+
+// The union of the kept parts, in the root's coordinates (CSS px), padded and kept inside the page.
+export function cropBox(root: HTMLElement, keep: Element[]) {
+  const box = root.getBoundingClientRect();
+  const rects = keep.map((e) => e.getBoundingClientRect());
+  const left = Math.max(0, Math.min(...rects.map((r) => r.left)) - box.left - PAD);
+  const top = Math.max(0, Math.min(...rects.map((r) => r.top)) - box.top - PAD);
+  const right = Math.min(box.width, Math.max(...rects.map((r) => r.right)) - box.left + PAD);
+  const bottom = Math.min(box.height, Math.max(...rects.map((r) => r.bottom)) - box.top + PAD);
+  return { left, top, width: right - left, height: bottom - top };
+}
+
+// The heading strip across the top of a picture `width` pixels wide, `scale` pixels per CSS px.
+export function drawHeading(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, root: HTMLElement, text: string, width: number, scale: number) {
+  const style = getComputedStyle(root);
+  g.fillStyle = style.getPropertyValue('--stage-inner').trim() || '#eef1f4';
+  g.fillRect(0, 0, width, HEADING * scale);
+  g.fillStyle = style.getPropertyValue('--fg').trim() || '#1a1d21';
+  g.font = `600 ${18 * scale}px ${style.fontFamily}`;
+  g.textBaseline = 'middle';
+  g.fillText(text, PAD * scale, (HEADING / 2 + 4) * scale, width - 2 * PAD * scale);
+}
 
 export async function screenshot(root: HTMLElement, keep: Element[], heading: string): Promise<Blob> {
   const { toCanvas } = await import('html-to-image');
@@ -27,26 +49,15 @@ export async function screenshot(root: HTMLElement, keep: Element[], heading: st
     still.remove();
   }
 
-  // The union of the kept parts, in the root's coordinates, padded and kept inside the page.
-  const box = root.getBoundingClientRect();
-  const rects = keep.map((e) => e.getBoundingClientRect());
-  const left = Math.max(0, Math.min(...rects.map((r) => r.left)) - box.left - PAD);
-  const top = Math.max(0, Math.min(...rects.map((r) => r.top)) - box.top - PAD);
-  const right = Math.min(box.width, Math.max(...rects.map((r) => r.right)) - box.left + PAD);
-  const bottom = Math.min(box.height, Math.max(...rects.map((r) => r.bottom)) - box.top + PAD);
-
-  const style = getComputedStyle(root);
+  const { left, top, width, height } = cropBox(root, keep);
   const out = Object.assign(document.createElement('canvas'), {
-    width: Math.round((right - left) * SCALE),
-    height: Math.round((bottom - top + HEADING) * SCALE),
+    width: Math.round(width * SCALE),
+    height: Math.round((height + HEADING) * SCALE),
   });
   const g = out.getContext('2d')!;
-  g.fillStyle = style.getPropertyValue('--stage-inner').trim() || '#eef1f4';
+  g.fillStyle = getComputedStyle(root).getPropertyValue('--stage-inner').trim() || '#eef1f4';
   g.fillRect(0, 0, out.width, out.height);
-  g.drawImage(page, left * SCALE, top * SCALE, (right - left) * SCALE, (bottom - top) * SCALE, 0, HEADING * SCALE, out.width, out.height - HEADING * SCALE);
-  g.fillStyle = style.getPropertyValue('--fg').trim() || '#1a1d21';
-  g.font = `600 ${18 * SCALE}px ${style.fontFamily}`;
-  g.textBaseline = 'middle';
-  g.fillText(heading, PAD * SCALE, (HEADING / 2 + 4) * SCALE, out.width - 2 * PAD * SCALE);
+  g.drawImage(page, left * SCALE, top * SCALE, width * SCALE, height * SCALE, 0, HEADING * SCALE, out.width, out.height - HEADING * SCALE);
+  drawHeading(g, root, heading, out.width, SCALE);
   return new Promise((done, fail) => out.toBlob((b) => (b ? done(b) : fail(new Error('PNG encoding failed'))), 'image/png'));
 }
