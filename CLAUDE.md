@@ -119,13 +119,22 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   its own (`mark()`), not the chart.
 - **Copy link** (top right, left of the camera): copies a link to the view (Saved views below) and says so in a
   notice (naming any imported colormap in use, which others must import themselves).
-- **Camera** (top right, left of the Spin switch): saves a PNG (`hydroviewer-<metric>-<year>.png`, 2× pixels) of the
+- **Camera** (top right, left of the Spin switch; a menu, `src/ui/CameraMenu.svelte`): **Picture (PNG)** saves a PNG (`hydroviewer-<metric>-<year>.png`, 2× pixels) of the
   globes with their labels, the legend and the timeline under a heading ("Hydroviewer · Precipitation, mm/day"),
   without the tree, metric pane, tools, menus, notices, × buttons and range sliders (all marked `data-no-shot`) or the
   selection's highlight (`class:shooting` on `main`). `src/ui/screenshot.ts`: the globes' canvas is read through a
   `capture` event that redraws and calls back in the same task (no `preserveDrawingBuffer`), laid over the canvas as
   an image while html-to-image renders `main`, then cropped to the cells, legend and timeline. The legend panel keeps
-  its on-screen height, so a little space is left where its range slider was.
+  its on-screen height, so a little space is left where its range slider was. **Rotation (GIF)**
+  (`src/ui/rotationGif.ts`, 2026-11-30) saves `hydroviewer-<metric>-<year>.gif`: one full eastward turn of the globes,
+  framed like the PNG, looping, 720 px wide, 25 fps, 12 s (300 frames 1.2° apart; 7.6–9.2 MB measured for one to
+  three globes). The page around the globes is drawn once (html-to-image) as a layer under them (the stage's
+  background and the heading) and one over them (labels, legend, timeline); each frame turns the globes with
+  `setview` and copies the canvas through a `draw` event (redrawn and handed over in the same task, no PNG); gifenc
+  (loaded on click) maps every frame to one palette from 8 frames spread over the turn and writes only the changed
+  pixels. A cover with "Making the GIF… n / 300" and Cancel holds the page still; the view is restored after. Made in
+  the browser and downloaded, never stored. 60 fps is impossible in a GIF (delays in 1/100 s; browsers slow anything
+  under 20 ms to 100 ms) and 50 fps measured 14–17 MB.
 - **Colormap** picker (`src/ui/ColormapPicker.svelte`, top right with no word beside it since 2026-11-30, also the
   gear menu's Column colors with a "Same as map" entry): a button and a listbox, not a native select (which cannot show images in every browser), each entry with
   a preview swatch (`src/ui/swatch.ts`: the map's `bakeLut()` table as an image URL, cached by content so a
@@ -202,7 +211,7 @@ panels, URL-hash sync). The last version with all of it is merge `6506c10` on `m
 - Vite + TypeScript, Svelte 5 (plain Svelte, not SvelteKit)
 - three.js for maps and globes, Observable Plot for charts
 - zarrita.js reading Zarr v3 (`bytes` + `gzip` only) over HTTP
-- html-to-image for the camera button's picture only (loaded on click; reason in the plan's stack table)
+- html-to-image for the camera's pictures and gifenc for its GIF only (both loaded on click; reasons in the plan's stack table)
 - Docker Compose for dev (`node:22-alpine`, Vite on port 5173, bind-mounted source); Python only in `prep/`
 
 ## Commands
