@@ -312,6 +312,16 @@ Done since, all merged into `main` (open points noted per phase):
     desktop top row overflowed from 721 to ~830 px) move Copy link, the camera's pictures and Turn north up into the
     gear menu, and the closed metric pane's chip shrinks, so 320 px phones keep the gear and the timeline's ▶.
 
+13. **Color bar on the display range** (2026-12-01, branch `colorbar-data-scale`): see phase 6.
+14. **Per-globe looks** (2026-12-01, branch `per-globe-settings`, `docs/llm/PER_GLOBE_LOOK_PLAN.md`): a globe can
+    detach from the shared colormap, reverse, column colors, stippled statistic, thresholds and color ranges (one
+    ◐ button on its label), with a legend row of its own. Decided: model B (shared look plus whole detached looks, not
+    per-setting overrides), one legend panel with a row per look, an explicit detach button. Saved views and links
+    stay version 1 (an optional per-globe `look`; link field 17), so every earlier link opens as before and links
+    without a detached globe are unchanged byte for byte (tested). Each globe got its own lookup tables; nothing else
+    in the renderer changed. Known: the legend grows by a bar and the stippling text per detached globe, so with
+    several it covers more of the lower-left globe.
+
 Next (candidates, not chosen yet):
 
 - Issues found by a one-off profile of the production build against R2 (2026-11-30), less the phone toolbar fixed

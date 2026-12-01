@@ -124,3 +124,31 @@ test('what this catalog or page cannot show falls back and is named', () => {
   assert.ok(r.warnings.includes('Colormap "no-such-map" is not imported.'), r.warnings.join('\n'));
   assert.throws(() => restore({ colormaps: [] }, ctx), /Not a Hydroviewer view/);
 });
+
+test('a detached globe keeps its own look, checked like the shared one', () => {
+  // Fails if a globe's own look is lost or bent on the way through a file, if globes without one gain one (they
+  // follow the shared look), or if an unusable part of a globe's look is applied instead of falling back to the
+  // shared look's with a warning.
+  // The shared look differs from the defaults, so a fallback to the defaults instead of the shared look shows.
+  const own = { colormap: viridis, reverse: true, columnColormap: null, stipple: '', thresholds: { 'pr/spread': 1 }, ranges: { pr: [2, 6] as [number, number] }, columnRanges: {} };
+  const state = {
+    ...defaults,
+    colormap: builtIn[1],
+    stipple: 'agreement',
+    globes: [
+      { id: 0, selection: { scenario: 'ssp245' }, year: 2025 },
+      { id: 1, selection: { scenario: 'ssp245' }, year: 2025, look: own },
+    ],
+    focus: 1,
+    selected: [],
+  };
+  const r = restore(JSON.parse(JSON.stringify(save(state, ctx.view))), ctx);
+  assert.deepEqual(r.warnings, []);
+  assert.equal(r.globes[0].look, undefined);
+  assert.deepEqual({ ...r.globes[1].look, colormap: r.globes[1].look!.colormap.id }, { ...own, colormap: 'viridis' });
+  const saved = JSON.parse(JSON.stringify(save(state, ctx.view)));
+  saved.globes[1].look = { ...saved.globes[1].look, colormap: 'no-such-map', stipple: 'tas-spread' };
+  const bad = restore(saved, ctx);
+  assert.deepEqual([bad.globes[1].look!.colormap.id, bad.globes[1].look!.stipple], ['cool/17b', 'agreement']);
+  assert.deepEqual(bad.warnings, ['Colormap "no-such-map" is not imported.']);
+});

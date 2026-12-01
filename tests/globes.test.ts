@@ -52,3 +52,14 @@ test('removing moves the focus off the removed globe and keeps the last one', ()
   const one = { globes: globes.slice(0, 1), focus: 0, selected: [] };
   assert.equal(remove(one, 0), one);
 });
+
+test('a copy of a detached globe has a look of its own', () => {
+  // Fails if + shares the focused globe's look object with the copy: moving a color range on one would move the
+  // other's too, though each is detached.
+  const look = { colormap: { id: 'viridis', name: 'viridis', space: 'lab' as const, points: [] }, reverse: false, columnColormap: null, stipple: '', thresholds: {}, ranges: { pr: [0, 5] as [number, number] }, columnRanges: {} };
+  const s = add({ globes: [{ id: 0, selection: { scenario: 'ssp245' }, node: 'n', year: 2000, look }], focus: 0, selected: [] }, 6);
+  const [a, b] = s.globes;
+  b.look!.ranges.pr = [1, 2];
+  assert.deepEqual(a.look!.ranges.pr, [0, 5]);
+  assert.notEqual(a.look, b.look);
+});

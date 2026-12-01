@@ -1,12 +1,15 @@
 import type { Catalog } from '../data/catalog';
 import type { Selection } from '../data/tree';
 import type { Colormap } from '../viewports/colormaps';
+import type { Look } from './globes';
 
 // A saved view: what the viewer shows, as a plain object (docs/llm/DEV_PLAN.md, saved views). A JSON file now, a
 // link later, both this object. Everything is named (scenario, model, member, metric, colormap ids), never by catalog
 // position or bucket, so a view outlives a catalog rebuild or a bucket move; restore() checks each name against the
 // catalog the page has. Every setting is written out in full (defaults can change between versions). Not saved:
 // panes open or closed and the legend's position (this screen's layout), globe ids (renumbered), loaded nodes.
+// A globe with a look of its own (docs/llm/PER_GLOBE_LOOK_PLAN.md) carries it whole; the top-level look is the shared
+// one, so a file without per-globe looks (all of version 1 before them) means every globe follows it.
 // Plain functions with type-only imports, so tests run them in Node.
 
 export const FORMAT = 'hydroviewer-view';
@@ -38,11 +41,17 @@ export interface View {
   zoom: number;
 }
 
+// A look with its colormaps as saved.
+export interface SavedLook extends Omit<Look, 'colormap' | 'columnColormap'> {
+  colormap: SavedColormap;
+  columnColormap: SavedColormap | null;
+}
+
 export interface SavedView extends Omit<Settings, 'colormap' | 'columnColormap'> {
   format: typeof FORMAT;
   version: number;
   dataset?: string; // what the catalog called its data, for a notice when it differs
-  globes: (Selection & { year: number })[];
+  globes: (Selection & { year: number; look?: SavedLook })[];
   focus: number; // index into globes
   selected: number[]; // indices into globes
   colormap: SavedColormap;
@@ -55,8 +64,18 @@ const IMPORT = 'import:'; // id prefix of imported colormaps (src/state/colormap
 const savedColormap = (c: Colormap): SavedColormap =>
   c.id.startsWith(IMPORT) ? { name: c.name, space: c.space, points: c.points.map((p) => [p.x, ...p.rgb]) } : c.id;
 
+const savedLook = (l: Look): SavedLook => ({
+  colormap: savedColormap(l.colormap),
+  reverse: l.reverse,
+  columnColormap: l.columnColormap && savedColormap(l.columnColormap),
+  stipple: l.stipple,
+  thresholds: { ...l.thresholds },
+  ranges: { ...l.ranges },
+  columnRanges: { ...l.columnRanges },
+});
+
 export function save(
-  s: Settings & { globes: { id: number; selection: Selection; year: number }[]; focus: number; selected: number[] },
+  s: Settings & { globes: { id: number; selection: Selection; year: number; look?: Look }[]; focus: number; selected: number[] },
   view: View,
   dataset?: string,
 ): SavedView {
@@ -65,21 +84,15 @@ export function save(
     format: FORMAT,
     version: VERSION,
     dataset,
-    globes: s.globes.map((g) => ({ ...g.selection, year: g.year })),
+    globes: s.globes.map((g) => ({ ...g.selection, year: g.year, ...(g.look ? { look: savedLook(g.look) } : {}) })),
     focus: Math.max(0, index(s.focus)),
     selected: s.selected.map(index).filter((i) => i >= 0),
     metric: s.metric,
-    colormap: savedColormap(s.colormap),
-    reverse: s.reverse,
+    ...savedLook(s),
     background: s.background,
-    columnColormap: s.columnColormap && savedColormap(s.columnColormap),
-    stipple: s.stipple,
     stippleSize: s.stippleSize,
     columnScale: s.columnScale,
     columnMultiplier: s.columnMultiplier,
-    thresholds: { ...s.thresholds },
-    ranges: { ...s.ranges },
-    columnRanges: { ...s.columnRanges },
     view,
     spin: s.spin,
   };
@@ -100,7 +113,7 @@ export interface RestoreContext {
 }
 
 export interface Restored extends Settings {
-  globes: { id: number; selection: Selection; year: number }[];
+  globes: { id: number; selection: Selection; year: number; look?: Look }[];
   focus: number;
   selected: number[];
   view: View;
@@ -142,9 +155,9 @@ export function restore(raw: unknown, ctx: RestoreContext): Restored {
   const names = new Map(catalog.scenarios.map((s) => [s.id, s.label]));
   const label = (s: Selection) => [names.get(s.scenario) ?? s.scenario, s.model, s.member].filter(Boolean).join(' › ');
   const year = (y: unknown) => Math.round(clamp(y, { min: ctx.years[0], max: ctx.years[1] }, ctx.years[0]));
-  const saved = (Array.isArray(v.globes) ? v.globes : []).slice(0, ctx.maxGlobes) as Partial<Selection & { year: number }>[];
+  const saved = (Array.isArray(v.globes) ? v.globes : []).slice(0, ctx.maxGlobes) as Partial<Selection & { year: number; look: Partial<Record<keyof SavedLook, unknown>> }>[];
   if (Array.isArray(v.globes) && v.globes.length > ctx.maxGlobes) warnings.push(`Only ${ctx.maxGlobes} globes fit here.`);
-  const globes = saved.map((g, id) => {
+  const globes: Restored['globes'] = saved.map((g, id) => {
     const asked = { scenario: String(g?.scenario), model: g?.model, member: g?.member };
     const selection = fitSelection(asked, catalog, ctx.initial);
     if (label(selection) !== label({ scenario: asked.scenario, model: asked.model ?? undefined, member: asked.member ?? undefined }))
@@ -158,8 +171,6 @@ export function restore(raw: unknown, ctx: RestoreContext): Restored {
   const metrics = new Map(catalog.metrics.map((m) => [m.id, m]));
   const metric = typeof v.metric === 'string' && metrics.has(v.metric) ? v.metric : d.metric;
   if (metric !== v.metric) warnings.push(`No metric "${v.metric}" here: showing ${metric}.`);
-  const stipple =
-    v.stipple === '' || (typeof v.stipple === 'string' && metrics.get(metric)!.statistics.includes(v.stipple)) ? v.stipple : d.stipple;
 
   // Colormaps: built-ins by id; imported ones taken whole (and handed back for the page to keep).
   const imports: Colormap[] = [];
@@ -186,23 +197,33 @@ export function restore(raw: unknown, ctx: RestoreContext): Restored {
     return map;
   };
 
+  // A look (the shared one, or a detached globe's), anything unusable taken from `fallback`.
+  const look = (l: Partial<Record<keyof SavedLook, unknown>>, fallback: Look): Look => ({
+    colormap: colormap(l.colormap, 'colormap') ?? fallback.colormap,
+    reverse: typeof l.reverse === 'boolean' ? l.reverse : fallback.reverse,
+    columnColormap: l.columnColormap === null ? null : (colormap(l.columnColormap, 'column colormap') ?? fallback.columnColormap),
+    stipple: l.stipple === '' || (typeof l.stipple === 'string' && metrics.get(metric)!.statistics.includes(l.stipple)) ? l.stipple : fallback.stipple,
+    thresholds: record(l.thresholds, num),
+    ranges: record(l.ranges, pair),
+    columnRanges: record(l.columnRanges, pair),
+  });
+  const shared = look(v, d);
+  globes.forEach((g, i) => {
+    const own = saved[i]?.look;
+    if (own && typeof own === 'object') g.look = look(own, shared);
+  });
+
   const view = (v.view ?? {}) as Partial<View>;
   return {
     globes,
     focus: index(v.focus) ? v.focus : 0,
     selected,
     metric,
-    colormap: colormap(v.colormap, 'colormap') ?? d.colormap,
-    reverse: typeof v.reverse === 'boolean' ? v.reverse : d.reverse,
+    ...shared,
     background: v.background === null ? null : typeof v.background === 'string' && /^#[0-9a-f]{6}$/i.test(v.background) ? v.background.toLowerCase() : d.background,
-    columnColormap: v.columnColormap === null ? null : (colormap(v.columnColormap, 'column colormap') ?? d.columnColormap),
-    stipple,
     stippleSize: clamp(v.stippleSize, ctx.limits.stippleSize, d.stippleSize),
     columnScale: clamp(v.columnScale, ctx.limits.columnScale, d.columnScale),
     columnMultiplier: Math.round(clamp(v.columnMultiplier, ctx.limits.columnMultiplier, d.columnMultiplier)),
-    thresholds: record(v.thresholds, num),
-    ranges: record(v.ranges, pair),
-    columnRanges: record(v.columnRanges, pair),
     spin: typeof v.spin === 'boolean' ? v.spin : d.spin,
     view: {
       lon: num(view.lon) ? ((((view.lon + 180) % 360) + 360) % 360) - 180 : ctx.view.lon,

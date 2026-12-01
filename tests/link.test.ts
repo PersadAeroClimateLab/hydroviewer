@@ -73,6 +73,20 @@ test('version 1 links keep opening as they did (frozen schema)', async () => {
   assert.equal(pinned, 'b94841e77bc46bce5f7597ff1e5f38770ab9e53840d5aabf95405b52356fdde0');
 });
 
+test("a detached globe's look travels in field 17, and links without one are as before", async () => {
+  // Fails if a globe's own look is lost or bent in a link, if globes without one gain one, or if field 17 changed
+  // the links of views without detached globes (they must stay byte for byte what version 1 wrote before it).
+  assert.equal(
+    await encodeLink(view),
+    'v1=Jc0xC8IwFATg__Lm85mXNDZ2FcdOjiFDsVEKNYa0TtL_Lqlww_HBcd57WpasG0ugPVppG7CrdVUvQ7re-tqKTJLlIQQtSoUAgVeQALqPI8E4CGh65XdZu35KkUDDs8T4imklCFsoFm0sDL51clxyicNI3YlNa7c_UucVN7pesAsb0mee4Q_nlrWFERYN4daZABV-',
+  );
+  const look = { colormap: 'magma', reverse: false, columnColormap: 'cool/17b', stipple: '', thresholds: {}, ranges: { cdd: [10.123456, 99] as [number, number] }, columnRanges: {} };
+  const detached = { ...view, globes: [view.globes[0], { ...view.globes[1], look }] };
+  const back = plain(await decodeLink(await encodeLink(detached)));
+  assert.equal(back.globes[0].look, undefined);
+  assert.deepEqual(back.globes[1].look, { ...look, ranges: { cdd: [10.12, 99] } });
+});
+
 test('a fragment that is not a view, from a newer version or damaged is told apart', async () => {
   // Fails if an ordinary fragment is taken for a view, or a bad link breaks the page or is misreported (the page
   // shows these messages as they are).

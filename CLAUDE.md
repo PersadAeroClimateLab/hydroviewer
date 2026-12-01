@@ -24,8 +24,16 @@ mock (a multi-model, multi-scenario ensemble of analytic 360 × 180 annual field
 (`loadCatalog()`), sets up one globe on the tree's first selection (the SSP2-4.5 multi-model mean), or on a view
 link's focused globe when the page was opened from one (`#v1=…`, see Saved views), opens it (`openNode()` in
 `src/data/catalog.ts`) and then mounts `App` with it, its years and the link, whose view App then applies; if that fails the page shows only
-the error. More globes come from the tree chip's +. Each globe (`shared.globes`: `{ id, selection, node, year }`, rules in
-`src/state/globes.ts`, tested in `tests/globes.test.ts`) has its own pick and year; `App` keeps a dataset per node key
+the error. More globes come from the tree chip's +. Each globe (`shared.globes`: `{ id, selection, node, year, look? }`, rules in
+`src/state/globes.ts`, tested in `tests/globes.test.ts`) has its own pick and year, and may have its own **look**
+(2026-12-01, `docs/llm/PER_GLOBE_LOOK_PLAN.md`, model B: `Look` = colormap, reverse, column colormap, stippled
+statistic, thresholds, color ranges and column ranges; `lookOf()`; dot size, column height, metric, background and
+spin stay shared). The ◐ button on a globe's label **detaches** it (a copy of the shared look, and the globe is
+focused) or, pressed again, rejoins the shared look; `add()` copies a detached look. The colormap picker and the
+gear menu's look settings edit the focused globe's look (`edit` in `App.svelte`: its own, or the shared one; the menu
+says which while any globe is detached). While any is detached the labels show the globes' numbers and the legend
+has a row per look: the shared one with the globes that follow it, then each detached globe's, each row with its own
+color bar, range thumbs and stippling text; each globe has its own lookup tables in `createGlobe()`; `App` keeps a dataset per node key
 (`openNode`, each store and node opened once, shared by globes on one node) and sets the globe's `node` once loaded,
 on which it reloads; a newer pick wins over a slow load, and a failure shows a notice. The **focus** (`shared.focus`)
 is the globe the data tree edits, whose dataset the metric pane, legend and PNG export use and whose series the
@@ -194,7 +202,7 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   (`src/state/colormaps.svelte.ts`). `bakeLut()` in `src/viewports/colormaps.ts` blends the points in Lab or RGB
   into one 1024-entry table that the globe shader, color bars and PNG all sample. Opacity is ignored.
 
-Shared state is `{ colormap, reverse, background, metric, insetLeft, insetTop, insetBottom, spin, trackball, globes, focus, selected, stipple, columnScale, columnMultiplier, columnColormap, stippleSize, thresholds, ranges, columnRanges }` (`src/state/shared.svelte.ts`; the colormap object itself, so viewports need no
+Shared state (the look fields being the shared look) is `{ colormap, reverse, background, metric, insetLeft, insetTop, insetBottom, spin, trackball, globes, focus, selected, stipple, columnScale, columnMultiplier, columnColormap, stippleSize, thresholds, ranges, columnRanges }` (`src/state/shared.svelte.ts`; the colormap object itself, so viewports need no
 registry). Real data is in the same layout as the mock (the pipeline writes `catalog.json` and annual
 metrics from daily `pr`; model set decided 2026-11-19: 10 models in all four SSPs, at most 10
 members each, `docs/llm/DATA_VOLUME.md` §4b; built 2026-11-20 into `.../cmip6-full`, uploaded to R2 and read
@@ -204,7 +212,7 @@ shared with the mock, whose bucket keeps the old ranges until regenerated).
 **Saved views** (branch `saved-state`, `DEV_PLAN.md` phase 10): the gear menu's **Save view…** downloads
 `hydroviewer-view-<metric>-<year>.json` and **Open view…** (or dropping the file on the page; told from a colormap
 export by its `format`) restores it. `src/state/snapshot.ts` (plain functions, tested in `tests/snapshot.test.ts`):
-`save()` writes every globe's pick and year, focus and selection, every setting in `shared` except the insets
+`save()` writes every globe's pick and year (and a detached globe's look, whole), focus and selection, every setting in `shared` except the insets
 (including the background color), and
 the view (`lon`, `lat`, `zoom`, read from and set on the stage's canvas through `view` and `setview` events);
 `restore()` checks every name against the catalog and falls back with a notice. Built-in colormaps by id, imported

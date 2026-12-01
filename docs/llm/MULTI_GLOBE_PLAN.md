@@ -156,7 +156,7 @@ both from the tree pane as well as the grid). b and c are not planned.
 | # | Question | Decided |
 |---|---|---|
 | D1 | One renderer with scissor cells, or one renderer per globe? | One renderer (measured: 16-context limit, silent loss) |
-| D2 | Shared vs per globe | Only node and year per globe; metric, colors, range, stippling shared (one legend) |
+| D2 | Shared vs per globe | Only node and year per globe; metric, colors, range, stippling shared (one legend). Changed 2026-12-01: a globe can detach and have its own look (colors, ranges, stippling) with a legend row of its own (`PER_GLOBE_LOOK_PLAN.md`) |
 | D3 | Globes rotate and zoom together, or each on its own? | Together |
 | D4 | Selection | Click selects one (again on the only selected one: none), Shift/Ctrl/Cmd-click toggles; the last selected is the focus |
 | D5 | With nothing selected | The timeline moves all globes |
