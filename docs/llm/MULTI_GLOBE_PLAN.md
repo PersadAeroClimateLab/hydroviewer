@@ -3,7 +3,8 @@
 Several globes side by side, each showing its own node of the data tree (scenario › model › member, or an ensemble
 or multi-model mean) at its own year, in a grid that grows and shrinks as globes are added and removed. One legend
 for all of them. A globe (grid cell) can be selected; the timeline sets the year of the selected globes. Branch
-`multi-globe`. Status: **decided 2026-11-19 (§10); stages 1 and 2 built 2026-11-19 (§11, §12).**
+`multi-globe`. Status: **decided 2026-11-19 (§10); stages 1 and 2 built 2026-11-19 (§11, §12), with stage 3 (option a)
+in place; merged into `main`.**
 
 ## 1. Stages (as asked)
 

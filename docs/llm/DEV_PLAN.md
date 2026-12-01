@@ -66,8 +66,8 @@ interface ViewportHandle {
 - A viewport that changes shared state (e.g. the timeline's needle) takes a callback in its factory.
 - Shared state (now: colormap and year; later: dataset, variable, color range) lives in a small module.
   Typed arrays stay out of deep reactive state (`$state.raw` or outside reactivity).
-- Saved views (phase 10): the shared state as a versioned plain object (`src/state/snapshot.ts`), a JSON file now,
-  a shareable link next.
+- Saved views (phase 10): the shared state as a versioned plain object (`src/state/snapshot.ts`), saved as a JSON
+  file or a shareable link (`src/state/link.ts`).
 
 ## 5. UI layer: Svelte vs Lit
 
@@ -90,7 +90,7 @@ Data is prepared offline (xarray, dask, regridding tools) and written to a publi
 
 ### Source data and key layout
 
-The public `cmip6-pds` bucket is a **source**, not something the app can read directly. (Measured 2026-11-19, `docs/llm/DATA_VOLUME.md`: daily `pr`, which the ETCCDI indices need, for 41 models and 910 scenario runs is 7.4 TB, ~5.7 TB for 1950–2100; the viewer's stores come to ~100–440 GB depending on layout, half that bit-rounded. Decided: 10 models in all four scenarios with at most 10 members each (§4b there: CanESM5, MPI-ESM1-2-LR, EC-Earth3, UKESM1-0-LL, MIROC6, IPSL-CM6A-LR, EC-Earth3-Veg, ACCESS-CM2, CESM2, KACE-1-0-G), KACE-1-0-G in place of MRI-ESM2-0, complete runs only (the mirror has runs that start late or stop early), resolved in `prep/pipeline/runs.json`: 84 members, 261 scenario runs, ~1.5 TB to read, ~58 GB of bit-rounded stores. Built by `prep/pipeline/` (`docs/llm/PREP_PIPELINE_PLAN.md`); full run 2026-11-20: 1.53 TB read, 52.5 GB written, 6 h on 24 cores and 1 Gbit, not yet uploaded or shown in the app.) Its stores are Zarr v2 with blosc/lz4 and chunks of `(600, nlat, nlon)`: for GFDL-CM4 `pr`, about 102 MB compressed per chunk, so one month would cost a 100 MB download. It also has a `1e20` fill value, a `noleap` calendar and CORS that exposes only `ETag`.
+The public `cmip6-pds` bucket is a **source**, not something the app can read directly. (Measured 2026-11-19, `docs/llm/DATA_VOLUME.md`: daily `pr`, which the ETCCDI indices need, for 41 models and 910 scenario runs is 7.4 TB, ~5.7 TB for 1950–2100; the viewer's stores come to ~100–440 GB depending on layout, half that bit-rounded. Decided: 10 models in all four scenarios with at most 10 members each (§4b there: CanESM5, MPI-ESM1-2-LR, EC-Earth3, UKESM1-0-LL, MIROC6, IPSL-CM6A-LR, EC-Earth3-Veg, ACCESS-CM2, CESM2, KACE-1-0-G), KACE-1-0-G in place of MRI-ESM2-0, complete runs only (the mirror has runs that start late or stop early), resolved in `prep/pipeline/runs.json`: 84 members, 261 scenario runs, ~1.5 TB to read, ~58 GB of bit-rounded stores. Built by `prep/pipeline/` (`docs/llm/PREP_PIPELINE_PLAN.md`); full run 2026-11-20: 1.53 TB read, 52.5 GB written, 6 h on 24 cores and 1 Gbit; uploaded to R2 (`https://hydroviewer.bandicoots.net/v1`, catalog dated 2026-11-20) and read by the app in dev and on Pages.) Its stores are Zarr v2 with blosc/lz4 and chunks of `(600, nlat, nlon)`: for GFDL-CM4 `pr`, about 102 MB compressed per chunk, so one month would cost a 100 MB download. It also has a `1e20` fill value, a `noleap` calendar and CORS that exposes only `ETag`.
 
 Our bucket mirrors its key path: `CMIP6/<activity>/<institution>/<model>/<experiment>/<member>/<table>/<variable>/<grid>/<version>/`, with our stores inside the version directory (`map.zarr`, `aggregates.zarr`, later `series.zarr`) and other datasets (ERA5, MERRA, observations) under their own top-level prefix. A root `catalog.json` is how the app discovers stores (written so far only by the mock, see below).
 
@@ -144,6 +144,12 @@ Decided 2026-11-17: the mock is data in the bucket, not formulas in the browser,
 
 Public read, CORS allowing the Pages origin with `Range` allowed and `Content-Range`/`Content-Length` exposed, ideally behind a CDN. Do not rely on `Content-Encoding` compression for chunks (it conflicts with range requests); compress in the codec.
 
+**Versioned by prefix** (decided 2026-12-01). Every object, `catalog.json` included, is served with
+`Cache-Control: public, max-age=31536000, immutable`, so browsers never re-check it. A rebuilt bucket goes under a
+new prefix (`/v1` → `/v2`, with the repository variable `DATA_URL` changed to match), never over an existing one,
+which would mix cached old chunks with new ones. The old prefix can be deleted once the new one is deployed. View
+links name no bucket, so they keep working across versions (`restore()` falls back on names a rebuild dropped).
+
 ## 7. Repository layout
 
 ```
@@ -170,13 +176,13 @@ hydroviewer/
 Done:
 
 1. **Data path.** GFDL-CM4 historical `pr` (1850–2014) prepped to Zarr v3 + gzip, served by the emulator, read by zarrita, drawn with three.js; coastlines as a committed asset; R2 verified with a temporary bucket.
-2. **Dev kit.** Docker Compose + Vite + Svelte + TypeScript with HMR; a Pages workflow (written and built locally under `/hydroviewer/`, not yet run on GitHub).
+2. **Dev kit.** Docker Compose + Vite + Svelte + TypeScript with HMR; a Pages workflow that deploys `main` to `https://persadaeroclimatelab.github.io/hydroviewer/` (last run 2026-11-30, succeeded), reading the R2 bucket.
 3. **Viewport contract and shared state.**
 4. **Analyses on a grid shell** (removed 2026-11-17, kept in history at merge `6506c10`, tag `grid-trame-archive`): a sidebar with layouts and analyses (Total Precip., Trend, Extremes, Engines), three.js maps and globes, trame panels, Plot charts, URL-hash sync, and a contour boxplot of the June–August rain band (Whitaker, Mirzargar and Kirby 2013) drawn in shaders. Prep still writes all of their aggregates.
 
-In progress:
+Done since, all merged into `main` (open points noted per phase):
 
-5. **Front-end overhaul** (branch `frontend-overhaul`). Layouts brainstormed: full-screen map with floating panels, map with axis-sharing charts, metric gallery plus detail, side-by-side compare, guided story, student workbench, timeline-first. Chosen first: **full-screen globe with floating panels**, on mock data so the work goes into the globe (formulas in `src/data/mock.ts` until 2026-11-17, now a store written by `prep/make_mock.py` and read from the bucket).
+5. **Front-end overhaul** (branch `frontend-overhaul`, merged 2026-11-17). Layouts brainstormed: full-screen map with floating panels, map with axis-sharing charts, metric gallery plus detail, side-by-side compare, guided story, student workbench, timeline-first. Chosen first: **full-screen globe with floating panels**, on mock data so the work goes into the globe (formulas in `src/data/mock.ts` until 2026-11-17, now a store written by `prep/make_mock.py` and read from the bucket).
    - `stageGlobe.ts` (split into `globe.ts` and `globeStage.ts` on 2026-11-19 for multiple globes): longitude/latitude per pixel from the sphere position (exact colors on a coarse 96 × 48 mesh, no pole pinching), one field texture refilled in place on a year change, grab-to-rotate (`grab.ts` solves yaw then pitch so the grabbed point stays under the pointer and north stays up; a flick coasts to a stop; OrbitControls only zooms; near the edge `softLimit()` eases the target by its on-screen distance from the centre, exact up to 30% of the radius and levelling off before 60%, so the per-pixel turn falls to about a sixth at the edge and to zero past it, measured in the browser as a smooth fall instead of the previous near-tripling), drawing only while something moves (0 frames when idle), a faint rim halo. Since 2026-11-17 it spins on its own by default (a turn in 90 s, eastward; off under reduced motion), toggled by a Spin switch left of the colormap; it then draws every frame, and 0 frames when idle with spin off.
    - `timeline.ts` (1950–2100): the global mean as a Plot line (redrawn only on resize) with a needle for the shared year, dragged or clicked, a keyboard slider, ◀ ▶ buttons stepping one year.
    - Metric pane (2026-11-17, `MetricPane.svelte`): left, collapsible; the dataset and its metrics grouped by variable, for the same model/dataset selection. Data model: `Dataset` → `Metric` (field per year, global-mean series, statistics) in `src/data/cmip6.ts`; mock has four metrics (precipitation, wettest day, longest dry spell, temperature) with generic agreement/spread scaled per metric; since 2026-11-17 mean precipitation and ten ETCCDI precipitation indices (PRCPTOT, SDII, Rx1day, Rx5day, R95p, R99p, R10mm, R20mm, CDD, CWD: those stored at yearly or monthly frequency; temperature and daily data dropped, the project studies precipitation). The globe centres in the area right of the open pane by shifting the projection (`setViewOffset`), eased; on phones the pane overlays the page instead.
@@ -217,12 +223,14 @@ In progress:
    - **Toggle or swap**: a picker for what the overlay shows: agreement, inter-model spread (standard deviation), signal-to-noise; off for reading color exactly. Built: the gear menu's pickers, a ⇅ button in the legend that swaps elevation and stippling (2026-11-17: agreement is stepped as elevation with few models, which is accepted; what matters is switching at runtime), and a stipple threshold slider bounded by `actual_range`; with the relief gone (2026-11-18) only the stippling picker remains.
    **Output contract** (the simplest input these need; processing of the real high-resolution multi-model ensembles must produce it): per statistic, one float32 grid per time step on the same 1° grid and time axis as the field it accompanies, no NaN, CF `units` and `long_name`, a `display_range` (columns reach full height at its top), a `stipple_threshold` (cells at or above it are stippled, by default) and an `actual_range` (min and max over all time steps: the limits of the threshold slider, so the browser never scans every year). Stored next to the field, e.g. `pr_agreement` (fraction of models agreeing on the sign of change, 0.5–1), `pr_spread` (inter-model standard deviation of the change), `pr_snr`. In the app this is `Statistic` (`src/data/cmip6.ts`). Mock: `statistics()` in `prep/make_mock.py` (agreement and spread), stored as `<metric>_agreement` and `<metric>_spread`.
 
-Next:
-
-8. **Real data** in place of the mock. Done 2026-11-17: the app reads the bucket via zarrita from `catalog.json` (the mock). Left: prep for CMIP6 writing the mock's layout (annual metrics, statistics, global means, `catalog.json`), the series layout, regridding to 1°, and the R2 upload list from the emulator log.
-8b. **Data tree** (draft plan 2026-11-17, `docs/llm/DATA_TREE_PLAN.md`): a top pane showing scenarios, models and ensemble members as a branching diagram (after Lantern's catalogue picker), whose selection picks precomputed member, ensemble and multi-model datasets; multi-model large ensembles (up to ~70 members, ~50 models). Decided: variables stay in the left pane (D7); D1–D6 open.
-8c. **Multiple globes** (draft plan 2026-11-19, `docs/llm/MULTI_GLOBE_PLAN.md`): globes side by side in a grid that follows how many there are, each on its own node and year, one shared legend; a selected globe takes the timeline's year. Three stages: three fixed globes with selection, a dynamic grid, then globes added from the data tree. Measured: Chromium keeps 16 WebGL contexts per page, so one renderer draws every globe. Decided D1–D8: globes turn and zoom together, nothing selected moves all, at most 6 (3 on phones), the tree edits the focused globe. Stages 1–2 built 2026-11-19 (grid for 1–6 globes, + and ×).
+8. **Real data** in place of the mock. Done 2026-11-17: the app reads the bucket via zarrita from `catalog.json` (the mock). Done 2026-11-20: the pipeline (`prep/pipeline/`, `docs/llm/PREP_PIPELINE_PLAN.md`) writes the mock's layout (annual metrics, statistics, global means, `catalog.json`) from daily `pr` for 10 models, regridded to 1°; uploaded to R2 and read on Pages. Left: the per-cell series layout (data contract), an `actual_range` on metrics (so the color-range sliders can widen past the display range).
+8b. **Data tree** (plan 2026-11-17, `docs/llm/DATA_TREE_PLAN.md`, merged): a top pane showing scenarios, models and ensemble members as a branching diagram (after Lantern's catalogue picker), whose selection picks precomputed member, ensemble and multi-model datasets; multi-model large ensembles (up to ~70 members, ~50 models). Decided D1–D7 (variables stay in the left pane, D7).
+8c. **Multiple globes** (plan 2026-11-19, merged, `docs/llm/MULTI_GLOBE_PLAN.md`): globes side by side in a grid that follows how many there are, each on its own node and year, one shared legend; a selected globe takes the timeline's year. Three stages: three fixed globes with selection, a dynamic grid, then globes added from the data tree. Measured: Chromium keeps 16 WebGL contexts per page, so one renderer draws every globe. Decided D1–D8: globes turn and zoom together, nothing selected moves all, at most 6 (3 on phones), the tree edits the focused globe. Stages 1–2 built 2026-11-19 (grid for 1–6 globes, + and ×); stage 3 as decided (option a: the tree edits the focused globe, + copies it, × removes) is in place with them.
 9. **Student options** (from the team's notes): color ranges, line widths, background color, image and configuration export.
+   Built: importable colormaps and 49 built-ins, color ranges, background color, zoom, image export (PNG, GIF) and
+   configuration export (saved views, links). Left from the notes: line and point widths, "paneling images
+   together", colormap export (ColorMoves JSON), indicators for the colormap's distribution, a PyCinema-style
+   metric menu.
    Background color built 2026-11-30 (branch `background-color`): "Background Color" in the gear menu, below Reset
    legend position, for the stage behind the globes (flat; Default returns to the theme's gradient), kept in saved
    views and links (link field 16). Its picker is our own (`ColorPicker.svelte`: wheel, brightness, hex, applied
@@ -281,11 +289,17 @@ Next:
     with labels, legend, timeline and heading; Cancel partway and completion both restore the view; 81 s here with
     software graphics (a GPU is several times faster).
 
+Next (candidates, not chosen yet):
+
+- Issues found by a one-off profile of the production build against R2 (2026-11-30): phones under ~419 px lose the
+  gear and the timeline's ▶, no message without WebGL 2, landscape phones get the desktop layout, the legend covers
+  small phones' globes. Startup is ~0.58 MB, a year step ~183 kB per globe; CPU and memory are not constraints.
+- What is left of phase 9 (student options) and of phase 8 (series layout, `actual_range` on metrics).
+- The region tool (open question below) and the bandwidth proposals in `docs/llm/BANDWIDTH.md`.
+
 ## 9. Open questions
 
-- Bucket provider details and CDN, and who owns CORS and access configuration. Also the cache policy: a rebuilt
-  bucket under the same keys can be mixed with cached old chunks unless objects carry `Cache-Control` (or keys are
-  versioned).
+- Who owns the R2 bucket's CORS and access configuration.
 - Color range per year (fixed across the timeline, as now) or per field.
 - Stored precision (bit-round to ~0.4% or quantise to uint16, about half the bytes), the monthly map chunking, and
   whether daily data ships at all and in which layouts (`docs/llm/BANDWIDTH.md`).

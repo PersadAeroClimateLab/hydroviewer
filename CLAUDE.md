@@ -1,7 +1,7 @@
 # hydroviewer
 
 Static web app for visualizing climate data (CMIP6, MERRA, ERA5, observational datasets; precipitation
-first). Hosted on GitHub Pages. Data lives in Zarr stores in a public bucket (Cloudflare R2 planned). There is
+first). Hosted on GitHub Pages. Data lives in Zarr stores in a public bucket (Cloudflare R2). There is
 no compute server and no rendering server: everything is drawn in the browser with three.js and Observable Plot.
 
 Read `docs/llm/DEV_PLAN.md` before making architectural decisions. It records the stack, the data
@@ -10,12 +10,16 @@ change.
 
 ## Project state
 
-Front-end overhaul merged into `main` (2026-11-17); the data tree (`docs/llm/DATA_TREE_PLAN.md`, plan step 8b)
-merged since. In progress: multiple globes on branch `multi-globe` (`docs/llm/MULTI_GLOBE_PLAN.md`, plan step 8c;
-decided; stages 1–2 built: selection, per-globe years, a grid fitted to 1–6 globes with + and ×). `App.svelte` is a full-screen
-stage of three.js globes side by side (`src/viewports/globeStage.ts`, one `globe.ts` per globe) with floating
-panels, on **mock data read from the bucket** (a multi-model, multi-scenario ensemble of analytic 360 × 180 annual
-fields for 1950–2100 written by `prep/make_mock.py`; see Data path). `main.ts` loads the bucket's `catalog.json`
+Live at `https://persadaeroclimatelab.github.io/hydroviewer/` (Pages, deployed from `main`), reading the **real
+CMIP6 bucket on R2** (`https://hydroviewer.bandicoots.net/v1`: 10 models, four SSPs, 1950–2100, from
+`prep/pipeline/`). Everything below is merged into `main` (last: the rotation GIF, 2026-11-30): the front-end
+overhaul (2026-11-17), the data tree (`docs/llm/DATA_TREE_PLAN.md`, plan step 8b), multiple globes
+(`docs/llm/MULTI_GLOBE_PLAN.md`, step 8c: selection, per-globe years, a grid fitted to 1–6 globes with + and ×), real
+data (step 8), saved views and links (step 10). Next steps are not chosen yet (candidates at the end of the plan's
+§8). `App.svelte` is a full-screen stage of three.js globes side by side (`src/viewports/globeStage.ts`, one
+`globe.ts` per globe) with floating panels, on **data read from the bucket**: in dev the real bucket
+(`CMIP6_DIR`) or the mock (a multi-model, multi-scenario ensemble of analytic 360 × 180 annual fields for 1950–2100
+written by `prep/make_mock.py`), both in one layout; see Data path. `main.ts` loads the bucket's `catalog.json`
 (`loadCatalog()`), sets up one globe on the tree's first selection (the SSP2-4.5 multi-model mean), or on a view
 link's focused globe when the page was opened from one (`#v1=…`, see Saved views), opens it (`openNode()` in
 `src/data/catalog.ts`) and then mounts `App` with it, its years and the link, whose view App then applies; if that fails the page shows only
@@ -173,11 +177,11 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   into one 1024-entry table that the globe shader, color bars and PNG all sample. Opacity is ignored.
 
 Shared state is `{ colormap, reverse, background, metric, insetLeft, insetTop, insetBottom, spin, globes, focus, selected, stipple, columnScale, columnMultiplier, columnColormap, stippleSize, thresholds, ranges, columnRanges }` (`src/state/shared.svelte.ts`; the colormap object itself, so viewports need no
-registry). Next: real data in the same layout as the mock (prep for CMIP6 writing `catalog.json` and annual
+registry). Real data is in the same layout as the mock (the pipeline writes `catalog.json` and annual
 metrics from daily `pr`; model set decided 2026-11-19: 10 models in all four SSPs, at most 10
-members each, `docs/llm/DATA_VOLUME.md` §4b; built 2026-11-20 into `.../cmip6-full`, served in dev with `CMIP6_DIR` and loads in the app;
-display ranges in `prep/bucket.py`'s `METRICS` set from its 99th percentiles, shared with the mock, whose bucket
-keeps the old ranges until regenerated). No URL-hash state yet.
+members each, `docs/llm/DATA_VOLUME.md` §4b; built 2026-11-20 into `.../cmip6-full`, served in dev with `CMIP6_DIR`,
+uploaded to R2 and read on Pages; display ranges in `prep/bucket.py`'s `METRICS` set from its 99th percentiles,
+shared with the mock, whose bucket keeps the old ranges until regenerated).
 
 **Saved views** (branch `saved-state`, `DEV_PLAN.md` phase 10): the gear menu's **Save view…** downloads
 `hydroviewer-view-<metric>-<year>.json` and **Open view…** (or dropping the file on the page; told from a colormap
@@ -199,7 +203,7 @@ through the same `openView()` as a file ("Opened the shared view.", or the warni
 (only the fragment changes) is applied on `hashchange`; an unreadable link leaves the default view with "Could not
 open the link: …". The fragment stays in the address bar (a reload reopens the shared view); the address bar is not
 kept in step with the view (decided: a button only).
-The Pages workflow exists but has not run on GitHub yet (see Deploy).
+The Pages workflow deploys every push to `main` (last run 2026-11-30, succeeded; see Deploy).
 
 **Removed (2026-11-17):** the trame/ParaView server and its iframe viewport, and the earlier analysis/layout grid
 shell (sidebar, Total Precip./Trend/Extremes/Engines analyses, flat map, relief globe, contour boxplot view, Plot
@@ -228,8 +232,8 @@ docker compose build web                          # after changing package.json 
 - **Deploy:** `.github/workflows/pages.yml` runs on every push to main: `npm ci`, `npm run check`, then
   `npm run build -- --base=/<repo>/`, published with `upload-pages-artifact`/`deploy-pages`. Repo setting once:
   Settings > Pages > Source: GitHub Actions. Repository variable `DATA_URL` becomes `VITE_DATA_URL`; unset, the
-  page reads `http://localhost:9000` (`?data=` still overrides). The page needs a bucket with `catalog.json`
-  (upload the mock for now). To check a Pages-like build locally:
+  page reads `http://localhost:9000` (`?data=` still overrides). The page needs a bucket with `catalog.json`;
+  `DATA_URL` is set to the R2 bucket (the deployed build reads `https://hydroviewer.bandicoots.net/v1`). To check a Pages-like build locally:
   `docker compose exec web sh -c 'npm run build -- --base=/hydroviewer/'`, then
   `docker compose exec -d web vite preview --host --port 4173 --base /hydroviewer/` and open
   `http://web:4173/hydroviewer/` with the browser tool.
@@ -422,3 +426,7 @@ docker compose --profile tools run --rm browser URL [--shot name.png] [--clip SE
   `http://localhost:5173`, `Range` allowed, `Content-Range`/`Content-Length`/`ETag` exposed) behaves like the
   emulator (200 with CORS, 206 ranges, 204 preflight, 404 for missing keys) and the app loads from it with
   `?data=`. Its CORS does not allow `http://web:5173`, so the browser tool needs a localhost forwarder for it.
+- 2026-12-01: the real bucket on R2 (`https://hydroviewer.bandicoots.net/v1`, `catalog.json` dated 2026-11-20, not
+  the mock, 40 runs) serves every object with `Cache-Control: public, max-age=31536000, immutable`, `catalog.json`
+  included, so a rebuilt bucket goes under a new prefix (with `DATA_URL` changed), never over `/v1` (decided
+  2026-12-01, `DEV_PLAN.md` §6 Bucket). The deployed page's bundle reads this URL.
