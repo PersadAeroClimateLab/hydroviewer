@@ -4,6 +4,7 @@
 
   let {
     children,
+    actions = [],
     onDownloadPng,
     onSaveView,
     onOpenView,
@@ -13,6 +14,7 @@
     onAbout,
   }: {
     children?: Snippet; // extra settings shown at the top of the menu
+    actions?: { label: string; note: string; run: () => void; disabled?: boolean }[]; // first in the list (smaller screens: the tools that do not fit the top row)
     onDownloadPng: () => void;
     onSaveView: () => void;
     onOpenView: (file: File) => void;
@@ -49,6 +51,12 @@
   {#if open}
     <div class="menu" role="menu">
       {#if children}<div class="settings-group">{@render children()}</div>{/if}
+      {#each actions as a (a.label)}
+        <button role="menuitem" disabled={a.disabled} onclick={() => choose(a.run)}>
+          {a.label}
+          <small>{a.note}</small>
+        </button>
+      {/each}
       <button role="menuitem" onclick={() => choose(onDownloadPng)}>
         Download PNG
         <small>Unfolded globe, equirectangular, one pixel per grid cell</small>
@@ -148,9 +156,13 @@
     padding: 6px 8px;
     border-radius: 6px;
   }
-  .menu button:hover,
+  .menu button:hover:not(:disabled),
   .menu button:focus-visible {
     background: color-mix(in srgb, var(--fg) 10%, transparent);
+  }
+  .menu button:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
   small {
     display: block;

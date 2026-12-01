@@ -23,6 +23,8 @@ export async function rotationGif(
   const [{ toCanvas }, { GIFEncoder, quantize, applyPalette }] = await Promise.all([import('html-to-image'), import('gifenc')]);
   const gl = root.querySelector<HTMLCanvasElement>('.stage canvas')!;
   const stage = root.querySelector<HTMLElement>('.stage')!;
+  // The view is the point facing the camera; `setview` turns the globes north up around it, so a trackball's tilt or
+  // an upside-down globe is never recorded, and the globes stay north up afterwards (decided 2026-12-01).
   const view = await new Promise<View>((done) => gl.dispatchEvent(new CustomEvent('view', { detail: done })));
 
   const crop = cropBox(root, keep);

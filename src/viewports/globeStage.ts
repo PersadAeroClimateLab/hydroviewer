@@ -1,4 +1,4 @@
-import { LinearSRGBColorSpace, MathUtils, Object3D, PerspectiveCamera, Ray, Vector2, Vector3, WebGLRenderer } from 'three';
+import { LinearSRGBColorSpace, MathUtils, Object3D, PerspectiveCamera, Quaternion, Ray, Vector2, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Metric } from '../data/cmip6';
 import { createCoastlines, disposeCoastlines } from './coastlines';
@@ -20,11 +20,12 @@ const CLICK = 4; // px a press may move and still be a click (which selects the 
 const MIN_DISTANCE = 1.25; // closest zoom, raised while columns can be higher (update)
 const GAP = 16; // px between cells: each globe is clipped to its cell, so zoomed in they stay apart
 const MOVE = 300; // ms for the cells to move to a new layout, at any frame rate
+const LEVEL = 500; // ms to turn north up (the `northup` event)
 
 // The globes side by side, one per entry of `globes` in the shared state, each in its cell of one canvas: one
 // WebGL context for all of them (a page keeps at most 16), drawn cell by cell with a scissor. The globes turn and
 // zoom together (decision D3): drag any of them to rotate (the point grabbed stays under the pointer, a flick
-// coasts to a stop), scroll or pinch to zoom; a click without a drag picks the globe (`onPick`, additive with
+// coasts to a stop; north kept up, or with `trackball` about any axis), scroll or pinch to zoom; a click without a drag picks the globe (`onPick`, additive with
 // Shift, Ctrl or Cmd). The cells are a grid fitted to their number (`layout()` in grid.ts) in the area the panels
 // leave: right of `insetLeft` (the metric pane), below `insetTop` (the tree's chip or open pane), above `insetBottom`
 // (the timeline). When the area or the number of globes changes they ease to their new places; `onCells` reports
@@ -46,12 +47,35 @@ export const globeStage = (
     const globes = new Map<number, ReturnType<typeof createGlobe>>();
     let order: number[] = []; // the globes' ids, in the shared state's order
 
-    // One orientation for every globe; the camera stays on +z and the globes turn (see solveGrab).
+    // One orientation for every globe; the camera stays on +z and the globes turn. North up: yaw and pitch (see
+    // solveGrab). Trackball (`free`): the quaternion itself, turned by the shortest rotation that keeps the grabbed
+    // point under the pointer, so the globe can roll and go over the poles.
     const orientation = new Object3D();
     let [yaw, pitch] = [MathUtils.degToRad(-START.lon), MathUtils.degToRad(START.lat)];
+    let free = false;
+    const upright = () => orientation.rotation.set(pitch, yaw, 0, 'XYZ'); // Rx(pitch) * Ry(yaw)
     const turn = () => {
-      orientation.rotation.set(pitch, yaw, 0, 'XYZ'); // Rx(pitch) * Ry(yaw)
+      if (!free) upright();
       for (const g of globes.values()) g.earth.quaternion.copy(orientation.quaternion);
+    };
+    // Longitude and latitude (radians) of the point facing the camera.
+    const centre = () => {
+      const c = new Vector3(0, 0, 1).applyQuaternion(orientation.quaternion.clone().invert());
+      return [Math.atan2(c.x, c.z), Math.asin(MathUtils.clamp(c.y, -1, 1))];
+    };
+    const axis = new Vector3(0, 1, 0); // the globes' own axis, for the spin
+    const step = new Quaternion();
+    // Turning north up around the point facing the camera, eased over LEVEL ms; a grab or a set view stops it.
+    let level: { from: Quaternion; to: Quaternion; at: number } | undefined;
+    const northUp = () => {
+      const [lon, lat] = centre();
+      [yaw, pitch] = [-lon, lat];
+      const from = orientation.quaternion.clone();
+      upright();
+      level = { from, to: orientation.quaternion.clone(), at: performance.now() };
+      orientation.quaternion.copy(from);
+      stop();
+      redraw();
     };
 
     // One camera, aimed at each cell in turn. OrbitControls only zooms (wheel, pinch), so it stays on its axis.
@@ -107,19 +131,36 @@ export const globeStage = (
     let frame = 0;
     let last = 0; // time of the previous frame, for the flick and the spin
     let spin = [0, 0]; // yaw and pitch per millisecond after a flick
+    const omega = new Vector3(); // the same with trackball: rotation axis in view space, radians per millisecond
+    const stop = () => ((spin = [0, 0]), omega.set(0, 0, 0));
     let spinning = initial.spin; // turning on their own
     const draw = (now: number) => {
       frame = 0;
       controls.update(); // fires 'change' (and so another frame) while the zoom damps
       const dt = Math.min(now - last, 50);
-      if (!grab && (spin[0] || spin[1])) {
+      const decay = Math.exp(-dt / 250);
+      if (level) {
+        const t = Math.min(1, Math.max(0, (now - level.at) / LEVEL));
+        orientation.quaternion.slerpQuaternions(level.from, level.to, t * t * (3 - 2 * t));
+        if (t === 1) level = undefined;
+        turn();
+        redraw();
+      } else if (!grab && (spin[0] || spin[1])) {
         [yaw, pitch] = [yaw + spin[0] * dt, MathUtils.clamp(pitch + spin[1] * dt, -Math.PI / 2, Math.PI / 2)];
         turn();
-        const decay = Math.exp(-dt / 250);
         spin = spin.map((v) => (Math.abs(v * decay) < 1e-6 ? 0 : v * decay));
         redraw();
+      } else if (!grab && omega.lengthSq()) {
+        const rate = omega.length();
+        orientation.quaternion.premultiply(step.setFromAxisAngle(omega.clone().divideScalar(rate), rate * dt));
+        turn();
+        if (rate * decay < 1e-6) omega.set(0, 0, 0);
+        else omega.multiplyScalar(decay);
+        redraw();
       } else if (!grab && spinning) {
-        yaw += SPIN * dt; // the surface moves eastward, as the Earth turns
+        // The surface moves eastward, as the Earth turns, about the globes' own axis (a tilted one too).
+        if (free) orientation.quaternion.multiply(step.setFromAxisAngle(axis, SPIN * dt));
+        else yaw += SPIN * dt;
         turn();
         redraw();
       }
@@ -160,19 +201,24 @@ export const globeStage = (
     };
 
     // The view for a saved view: a `view` event on the canvas, whose detail is called with it; `setview` (detail: a
-    // view) turns and zooms there at once, stopping a flick.
+    // view) turns and zooms there at once, north up, stopping a flick (the rotation GIF relies on north up).
+    // A trackball's roll is not kept: the view reopens upright around the same centre.
     const view = (e: Event) => {
-      const lon = MathUtils.radToDeg(-yaw);
+      const [l, p] = free ? centre() : [-yaw, pitch];
+      const lon = MathUtils.radToDeg(l);
       (e as CustomEvent<(v: View) => void>).detail({
         lon: ((((lon + 180) % 360) + 360) % 360) - 180,
-        lat: MathUtils.radToDeg(pitch),
+        lat: MathUtils.radToDeg(p),
         zoom: startDistance / camera.position.length(),
       });
     };
     const setView = (e: Event) => {
       const v = (e as CustomEvent<View>).detail;
-      [yaw, pitch, spin] = [MathUtils.degToRad(-v.lon), MathUtils.degToRad(v.lat), [0, 0]];
+      [yaw, pitch] = [MathUtils.degToRad(-v.lon), MathUtils.degToRad(v.lat)];
+      stop();
+      level = undefined;
       camera.position.setLength(MathUtils.clamp(startDistance / v.zoom, controls.minDistance, controls.maxDistance));
+      upright();
       turn();
       redraw();
     };
@@ -206,12 +252,12 @@ export const globeStage = (
       return { hit, point: new Vector3((near.x / across) * rim, (near.y / across) * rim, 1 / d) };
     };
 
-    let grab: { lon: number; lat: number; id: number; t: number; cell: Cell } | undefined;
+    let grab: { local: Vector3; lon: number; lat: number; id: number; t: number; cell: Cell } | undefined;
     let press: { x: number; y: number; id: number; pointer: number } | undefined; // a click, until it moves
     const pointers = new Set<number>();
     const onDown = (e: PointerEvent) => {
       pointers.add(e.pointerId);
-      if (pointers.size > 1 || e.button !== 0) return void (grab = press = undefined); // pinch: zoom only
+      if (pointers.size > 1 || e.button !== 0) return void ((grab = press = undefined), stop()); // pinch: zoom only, no coasting
       const cell = cellAt(e);
       if (!cell) return;
       press = { x: e.clientX, y: e.clientY, id: cell.id, pointer: e.pointerId };
@@ -219,8 +265,9 @@ export const globeStage = (
       if (!hit) return;
       // Grab the eased point, so a grab near the edge does not jump on the first move.
       const local = softLimit(point, camera.position.length()).applyQuaternion(orientation.quaternion.clone().invert());
-      grab = { lon: Math.atan2(local.x, local.z), lat: Math.asin(MathUtils.clamp(local.y, -1, 1)), id: e.pointerId, t: e.timeStamp, cell };
-      spin = [0, 0];
+      level = undefined;
+      grab = { local, lon: Math.atan2(local.x, local.z), lat: Math.asin(MathUtils.clamp(local.y, -1, 1)), id: e.pointerId, t: e.timeStamp, cell };
+      stop();
       canvas.setPointerCapture(e.pointerId);
       canvas.style.cursor = 'grabbing';
     };
@@ -232,10 +279,21 @@ export const globeStage = (
         return;
       }
       const target = softLimit(pointerOnSphere(e, grab.cell).point, camera.position.length());
-      const [y, p] = solveGrab(grab.lon, grab.lat, target, yaw);
       const dt = Math.max(e.timeStamp - grab.t, 1);
-      spin = [(y - yaw) / dt, (p - pitch) / dt];
-      [yaw, pitch, grab.t] = [y, p, e.timeStamp];
+      if (free) {
+        // The shortest turn from where the grabbed point is now to the pointer; its axis and rate are the flick.
+        step.setFromUnitVectors(grab.local.clone().applyQuaternion(orientation.quaternion), target);
+        orientation.quaternion.premultiply(step);
+        const angle = 2 * Math.acos(MathUtils.clamp(step.w, -1, 1));
+        omega.set(step.x, step.y, step.z);
+        if (omega.lengthSq() > 1e-12) omega.setLength(angle / dt);
+        else omega.set(0, 0, 0);
+      } else {
+        const [y, p] = solveGrab(grab.lon, grab.lat, target, yaw);
+        spin = [(y - yaw) / dt, (p - pitch) / dt];
+        [yaw, pitch] = [y, p];
+      }
+      grab.t = e.timeStamp;
       turn();
       redraw();
     };
@@ -244,7 +302,7 @@ export const globeStage = (
       if (press?.pointer === e.pointerId) onPick(press.id, e.shiftKey || e.ctrlKey || e.metaKey);
       press = undefined;
       if (!grab || e.pointerId !== grab.id) return;
-      if (e.timeStamp - grab.t > 80) spin = [0, 0]; // held still before letting go: no flick
+      if (e.timeStamp - grab.t > 80) stop(); // held still before letting go: no flick
       grab = undefined;
       canvas.style.cursor = 'grab';
       last = performance.now();
@@ -260,6 +318,7 @@ export const globeStage = (
     canvas.addEventListener('draw', drawTo, { signal });
     canvas.addEventListener('view', view, { signal });
     canvas.addEventListener('setview', setView, { signal });
+    canvas.addEventListener('northup', northUp, { signal });
 
     const observer = new ResizeObserver(() => {
       const [w, h] = [el.clientWidth, el.clientHeight];
@@ -296,6 +355,18 @@ export const globeStage = (
         if (state.insetLeft !== inset[0] || state.insetTop !== inset[1] || state.insetBottom !== inset[2]) {
           inset = [state.insetLeft, state.insetTop, state.insetBottom];
           frameCells(false);
+        }
+        if (state.trackball !== free) {
+          free = state.trackball;
+          stop();
+          level = undefined;
+          // Back to north up: upright around the point facing the camera.
+          if (!free) {
+            const [lon, lat] = centre();
+            [yaw, pitch] = [-lon, lat];
+          }
+          turn();
+          redraw();
         }
         if (state.spin !== spinning) {
           spinning = state.spin;
