@@ -3,8 +3,8 @@
 A top pane showing how the data is organised (scenarios, models, ensemble members) as a branching diagram. Picking a
 node in it selects the data that the globe, legend and timeline show. Modelled on Lantern's catalogue picker
 (`/home/oxygen/Documents/Lantern`, `src/tree.js`, `src/picker.js`, `prototype/`). Lantern is a reference only: no
-code, package or file from it is imported. The metric stays in the left pane. Status: **decided 2026-11-17 (D1–D7, §10); phase 1
-(catalog and mock) built on branch `data-tree`.**
+code, package or file from it is imported. The metric stays in the left pane. Status: **decided 2026-11-17 (D1–D7, §10); phases 1–5
+built 2026-11-17 on branch `data-tree`, merged into `main`.**
 
 ## 1. What Lantern has
 

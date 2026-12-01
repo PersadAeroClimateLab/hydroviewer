@@ -1,4 +1,4 @@
-# Prep pipeline: cmip6-pds daily `pr` to the Hydroviewer bucket (outline 2026-11-19; built, branch `prep-pipeline`)
+# Prep pipeline: cmip6-pds daily `pr` to the Hydroviewer bucket (outline 2026-11-19; built, branch `prep-pipeline`, merged; full run 2026-11-20 uploaded to R2)
 
 A one-time build of the real-data bucket, in its own container, so the same bucket can be rebuilt anywhere (a new
 machine, a VM next to the source, after a loss) from a committed manifest and a pinned image. Inputs and sizes:
