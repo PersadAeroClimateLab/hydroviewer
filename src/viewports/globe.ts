@@ -24,9 +24,9 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { Field, Metric } from '../data/cmip6';
-import type { Globe } from '../state/globes';
+import { lookOf, type Globe, type Look } from '../state/globes';
 import type { SharedState } from '../state/shared.svelte';
-import { bakeLut, LUT_SIZE, type Colormap } from './colormaps';
+import { bakeLut, LUT_SIZE, reversed, type Colormap } from './colormaps';
 
 const AMBIENT = 0.5; // share of the color kept on surfaces facing away from the light
 // Light from the upper left of the camera, the usual hillshade direction: column sides read as light and shadow,
@@ -187,19 +187,17 @@ function dotCentres(spacing: number): Float32Array {
   return new Float32Array(out);
 }
 
-// What every globe shares, made once by the stage: the lookup tables (the map's and the columns' own), the light,
-// the geometry (sphere, halo, coastlines once loaded, the columns for the current dot spacing) and the shared
-// uniforms. Setting one of these changes every globe.
+// A colormap's lookup table as a texture, refilled when the map changes (`bake`).
+const lookup = () => {
+  const texture = new DataTexture(new Uint8Array(LUT_SIZE * 4), LUT_SIZE, 1, RGBAFormat, UnsignedByteType);
+  texture.minFilter = texture.magFilter = LinearFilter;
+  return texture;
+};
+
+// What every globe shares, made once by the stage: the light, the geometry (sphere, halo, coastlines once loaded,
+// the columns for the current dot spacing) and the shared uniforms. Setting one of these changes every globe.
 export function globeKit(renderer: WebGLRenderer, spacing: number) {
-  const lookup = () => {
-    const texture = new DataTexture(new Uint8Array(LUT_SIZE * 4), LUT_SIZE, 1, RGBAFormat, UnsignedByteType);
-    texture.minFilter = texture.magFilter = LinearFilter;
-    return texture;
-  };
-  const [lut, columnLut] = [lookup(), lookup()];
   const uniforms = {
-    lut: { value: lut },
-    columnLut: { value: lut }, // the map's, or the columns' own (setColumnColormap)
     light: { value: new Vector3() }, // in globe coordinates; the globes all turn together
     stippleSpacing: { value: spacing },
     columnScale: { value: 0 },
@@ -244,26 +242,9 @@ export function globeKit(renderer: WebGLRenderer, spacing: number) {
       uniforms.columnRadius.value = MathUtils.degToRad(DOT_RADIUS * sp);
       return true;
     },
-    // The current maps, by content: an import can replace a map under the same id. Returns whether anything changed.
-    setColormaps(map: Colormap, columns: Colormap | null) {
-      const changed = [bake(lut, map), columns ? bake(columnLut, columns) : false].some(Boolean);
-      const target = columns ? columnLut : lut;
-      if (uniforms.columnLut.value === target) return changed;
-      uniforms.columnLut.value = target;
-      return true;
-    },
     dispose() {
-      [lut, columnLut, kit.sphere, kit.halo, kit.haloMaterial, kit.coastMaterial, kit.coast, kit.columns, cylinder].forEach((r) => r?.dispose());
+      [kit.sphere, kit.halo, kit.haloMaterial, kit.coastMaterial, kit.coast, kit.columns, cylinder].forEach((r) => r?.dispose());
     },
-  };
-  const baked = new Map<DataTexture, string>();
-  const bake = (texture: DataTexture, c: Colormap) => {
-    const key = JSON.stringify(c);
-    if (key === baked.get(texture)) return false;
-    baked.set(texture, key);
-    (texture.image.data as Uint8Array).set(bakeLut(c));
-    texture.needsUpdate = true;
-    return true;
   };
   return kit;
 }
@@ -275,6 +256,26 @@ export type GlobeKit = ReturnType<typeof globeKit>;
 // gives a loaded node's metrics (undefined while it loads). Loads are latest-wins: a newer year, node, metric or
 // statistic drops a slow one. `redraw` asks the stage for a frame.
 export function createGlobe(kit: GlobeKit, metrics: (node: string) => Metric[] | undefined, redraw: () => void) {
+  // The globe's colormaps (each globe can have its own look): the map's, and the columns' own.
+  const [lut, columnLut] = [lookup(), lookup()];
+  const baked = new Map<DataTexture, string>();
+  const bake = (texture: DataTexture, c: Colormap) => {
+    const key = JSON.stringify(c); // by content: an import can replace a map under the same id
+    if (key === baked.get(texture)) return false;
+    baked.set(texture, key);
+    (texture.image.data as Uint8Array).set(bakeLut(c));
+    texture.needsUpdate = true;
+    return true;
+  };
+  const columnLutUniform = { value: lut }; // the map's, or the columns' own
+  // Returns whether anything changed.
+  const setColormaps = (map: Colormap, columns: Colormap | null) => {
+    const changed = [bake(lut, map), columns ? bake(columnLut, columns) : false].some(Boolean);
+    const target = columns ? columnLut : lut;
+    if (columnLutUniform.value === target) return changed;
+    columnLutUniform.value = target;
+    return true;
+  };
   const own = {
     field: { value: null as DataTexture | null },
     range: { value: [0, 1] },
@@ -284,7 +285,7 @@ export function createGlobe(kit: GlobeKit, metrics: (node: string) => Metric[] |
   const material = new ShaderMaterial({
     uniforms: {
       ...own,
-      lut: kit.uniforms.lut,
+      lut: { value: lut },
       light: kit.uniforms.light,
       lift: { value: 0 },
       stippleOn: { value: 0 },
@@ -300,7 +301,7 @@ export function createGlobe(kit: GlobeKit, metrics: (node: string) => Metric[] |
     uniforms: {
       ...own,
       ...columnOwn,
-      lut: kit.uniforms.columnLut,
+      lut: columnLutUniform,
       light: kit.uniforms.light,
       columnScale: kit.uniforms.columnScale,
       columnRadius: kit.uniforms.columnRadius,
@@ -329,8 +330,8 @@ export function createGlobe(kit: GlobeKit, metrics: (node: string) => Metric[] |
   };
   const rangeOf = (f: Field) => f.range ?? [0, Math.max(...f.values)];
 
-  // The latest shared settings, applied whenever they or the data change; each only sets uniforms.
-  let settings: Pick<SharedState, 'thresholds' | 'ranges' | 'columnRanges' | 'columnColormap' | 'colormap'> | undefined;
+  // The latest look, applied whenever it or the data change; each only sets uniforms.
+  let settings: Look | undefined;
   let stippled: { key: string; fallback: number } | undefined; // the stippled statistic, for its threshold
   let showing: { id: string; range: [number, number] } | undefined; // the metric on the globe now
   const apply = () => {
@@ -386,13 +387,14 @@ export function createGlobe(kit: GlobeKit, metrics: (node: string) => Metric[] |
       columns.visible = Boolean(stippled) && kit.uniforms.columnScale.value > 0;
     },
     update(globe: Globe, state: SharedState) {
-      settings = state;
+      settings = lookOf(globe, state);
+      if (setColormaps(settings.reverse ? reversed(settings.colormap) : settings.colormap, settings.columnColormap)) redraw();
       apply();
-      load(globe.node, state.metric, globe.year, state.stipple);
+      load(globe.node, state.metric, globe.year, settings.stipple);
     },
     dispose() {
       alive = false;
-      [material.uniforms.field.value, material.uniforms.stipple.value, material, columnMaterial].forEach((r) => r?.dispose());
+      [lut, columnLut, material.uniforms.field.value, material.uniforms.stipple.value, material, columnMaterial].forEach((r) => r?.dispose());
     },
   };
 }

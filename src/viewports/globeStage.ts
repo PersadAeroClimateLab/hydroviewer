@@ -2,9 +2,9 @@ import { LinearSRGBColorSpace, MathUtils, Object3D, PerspectiveCamera, Quaternio
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Metric } from '../data/cmip6';
 import { createCoastlines, disposeCoastlines } from './coastlines';
-import { reversed } from './colormaps';
 import { createGlobe, globeKit, LIGHT, toXyz } from './globe';
 import { softLimit, solveGrab } from './grab';
+import { lookOf } from '../state/globes';
 import { layout, type Cell } from './grid';
 import type { View } from '../state/snapshot';
 import type { Viewport } from './types';
@@ -340,8 +340,6 @@ export const globeStage = (
     let scale = -1; // column height, as a fraction of the radius
     const handle = {
       update(state: typeof initial) {
-        const map = state.reverse ? reversed(state.colormap) : state.colormap;
-        if (kit.setColormaps(map, state.columnColormap)) redraw();
         // The globes: new ones made, removed ones dropped.
         const ids = state.globes.map((g) => g.id);
         if (ids.join() !== order.join()) {
@@ -381,7 +379,7 @@ export const globeStage = (
           kit.uniforms.columnScale.value = scale;
           redraw();
         }
-        controls.minDistance = Math.max(MIN_DISTANCE, 1.05 + (state.stipple ? scale : 0));
+        controls.minDistance = Math.max(MIN_DISTANCE, 1.05 + (state.globes.some((g) => lookOf(g, state).stipple) ? scale : 0));
       },
       destroy() {
         alive = false;

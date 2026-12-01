@@ -31,7 +31,7 @@ export const COLORMAPS = [
 
 // Version 1: the fields in order, each with its default (a link leaves a default out: null, or nothing at the end).
 // Frozen: never edit, only append (docs/llm/VIEW_LINKS.md).
-const V1: [keyof SavedView, unknown][] = [
+const V1: [keyof SavedView | 'looks', unknown][] = [
   ['globes', []], // [scenario, model or "", member or "", year] each
   ['focus', 0],
   ['selected', []],
@@ -49,6 +49,9 @@ const V1: [keyof SavedView, unknown][] = [
   ['view', [15, 12, 1]], // [lon, lat, zoom]
   ['spin', 1], // 0 or 1
   ['background', null], // 'rrggbb' (no '#'); null: the theme's default. Appended 2026-11-30
+  // The detached globes' own looks: [globe position, colormap, reverse, columnColormap, stipple, thresholds, ranges,
+  // columnRanges] each, encoded as fields 4–7 and 11–13. Appended 2026-12-01; fields 4–7 and 11–13 are the shared look.
+  ['looks', []],
 ];
 
 // Rounding below what anyone sees: lon and lat to 0.01° (about 1 km), zoom to 0.001, slider values to 4 significant
@@ -84,6 +87,11 @@ function toV1(v: SavedView): unknown[] {
     view: [r(v.view.lon, 2), r(v.view.lat, 2), r(v.view.zoom, 3)],
     spin: +v.spin,
     background: v.background?.slice(1) ?? null,
+    looks: v.globes.flatMap((g, i) =>
+      g.look
+        ? [[i, colormapOut(g.look.colormap), +g.look.reverse, colormapOut(g.look.columnColormap), g.look.stipple, roundAll(g.look.thresholds), roundAll(g.look.ranges), roundAll(g.look.columnRanges)]]
+        : [],
+    ),
   };
   const out = V1.map(([key, fallback]) => (JSON.stringify(value[key]) === JSON.stringify(fallback) ? null : value[key]));
   while (out.length && out.at(-1) === null) out.pop();
@@ -94,15 +102,32 @@ function toV1(v: SavedView): unknown[] {
 function fromV1(t: unknown[]): SavedView {
   const field = (i: number) => (t[i] === null || t[i] === undefined ? V1[i][1] : t[i]);
   const [lon, lat, zoom] = field(14) as number[];
+  const looks = new Map((field(17) as unknown[][]).map(([i, ...look]) => [i, look]));
   return {
     format: 'hydroviewer-view',
     version: 1,
-    globes: (field(0) as unknown[][]).map(([scenario, model, member, year]) => ({
-      scenario: scenario as string,
-      ...(model ? { model: model as string } : {}),
-      ...(member ? { member: member as string } : {}),
-      year: year as number,
-    })),
+    globes: (field(0) as unknown[][]).map(([scenario, model, member, year], i) => {
+      const look = looks.get(i);
+      return {
+        scenario: scenario as string,
+        ...(model ? { model: model as string } : {}),
+        ...(member ? { member: member as string } : {}),
+        year: year as number,
+        ...(look
+          ? {
+              look: {
+                colormap: colormapIn(look[0]) as string,
+                reverse: look[1] === 1,
+                columnColormap: colormapIn(look[2]) as string | null,
+                stipple: look[3] as string,
+                thresholds: (look[4] ?? {}) as Record<string, number>,
+                ranges: (look[5] ?? {}) as Record<string, [number, number]>,
+                columnRanges: (look[6] ?? {}) as Record<string, [number, number]>,
+              },
+            }
+          : {}),
+      };
+    }),
     focus: field(1) as number,
     selected: field(2) as number[],
     metric: field(3) as string,

@@ -153,6 +153,7 @@ pasted into an open tab applies on `hashchange`. See `CLAUDE.md` (Saved views).
 | 14 | view | `[lon, lat, zoom]`: lon and lat to 0.01°, zoom to 0.001 | `[15, 12, 1]` | no |
 | 15 | spin | `0` or `1` | `1` | yes: boolean |
 | 16 | background | `"rrggbb"` (hex, no `#`); appended 2026-11-30, so earlier links get the default | `null` (the theme's gradient) | no |
+| 17 | looks | detached globes' own looks: `[[globe position, colormap, reverse, columnColormap, stipple, thresholds, ranges, columnRanges], …]`, each encoded as fields 4–7 and 11–13 (which stay the shared look); appended 2026-12-01 (`PER_GLOBE_LOOK_PLAN.md`), so earlier links have no detached globe | `[]` | yes: positions in field 0, `COLORMAPS` |
 
 Not in a link: the saved file's `format` and `dataset`, imported colormaps' points, panes open or closed, the legend's
 position.

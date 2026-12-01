@@ -5,7 +5,7 @@
   import type { Dataset } from './data/cmip6';
   import { createTree } from './data/tree';
   import { addImported, colormaps, findColormap, importColormaps, removeColormap } from './state/colormaps.svelte';
-  import { add, focused, MAX_GLOBES, pick, remove, timed } from './state/globes';
+  import { add, copyLook, focused, MAX_GLOBES, pick, remove, timed, type Globe, type Look } from './state/globes';
   import { COLUMN_MULTIPLIER, COLUMN_SCALE, DEFAULTS, STIPPLE_SIZE, shared } from './state/shared.svelte';
   import { decodeLink, encodeLink } from './state/link';
   import { isSavedView, restore, save, type SavedView, type View } from './state/snapshot';
@@ -78,6 +78,19 @@
     if (d) dataset = d;
   });
   const focus = $derived(focused(shared));
+  // The look the colormap picker and the gear menu edit: the focused globe's own, or the shared one
+  // (docs/llm/PER_GLOBE_LOOK_PLAN.md). The legend has a row per look, each editing its own color ranges.
+  const edit: Look = $derived(focus.look ?? shared);
+  const detached = $derived(shared.globes.some((g) => g.look));
+  const looks = () => [shared, ...shared.globes.flatMap((g) => (g.look ? [g.look] : []))];
+  const number = (g: Globe) => shared.globes.indexOf(g) + 1; // as the labels show while any globe is detached
+  const toggleLook = (g: Globe) => {
+    if (g.look) delete g.look;
+    else {
+      g.look = copyLook($state.snapshot(shared));
+      if (shared.focus !== g.id) pickGlobe(g.id, false); // so the controls edit it
+    }
+  };
 
   // Where each globe's cell is, for its label; reported by the stage as the layout changes.
   let cells = $state<Cell[]>([]);
@@ -86,10 +99,11 @@
   const globe = globeStage((node) => datasets.get(node)?.metrics, pickGlobe, (c) => (cells = c));
   const metric = $derived(dataset.metrics.find((m) => m.id === shared.metric) ?? dataset.metrics[0]);
   const statistic = (id: string) => metric.statistics.find((s) => s.id === id);
-  const stipple = $derived(statistic(shared.stipple));
+  const stipple = $derived(statistic(edit.stipple));
+  const anyStipple = $derived(shared.globes.some((g) => (g.look ?? shared).stipple));
   // The stipple threshold: moved with the slider (per metric and statistic) or the statistic's default.
-  const thresholdKey = $derived(`${metric.id}/${shared.stipple}`);
-  const threshold = $derived(stipple ? (shared.thresholds[thresholdKey] ?? stipple.threshold) : 0);
+  const thresholdKey = $derived(`${metric.id}/${edit.stipple}`);
+  const threshold = $derived(stipple ? (edit.thresholds[thresholdKey] ?? stipple.threshold) : 0);
   const fmt = (v: number, units: string) =>
     units.startsWith('fraction') ? `${Math.round(v * 100)}%` : `${Number(v.toPrecision(3))} ${units}`;
   // svelte-ignore state_referenced_locally
@@ -105,8 +119,8 @@
   const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const downloadPng = async () =>
     download(
-      await fieldPng(await metric.load(focus.year), mapShown, shared.ranges[metric.id] ?? metric.range),
-      `hydroviewer-${metric.id}-${focus.year}-${slug(shared.colormap.name)}${shared.reverse ? '-reversed' : ''}.png`,
+      await fieldPng(await metric.load(focus.year), shown(edit), edit.ranges[metric.id] ?? metric.range),
+      `hydroviewer-${metric.id}-${focus.year}-${slug(edit.colormap.name)}${edit.reverse ? '-reversed' : ''}.png`,
     );
 
   // The metric pane: open on wide screens, where the globe centres right of it; on phones it starts closed and
@@ -156,7 +170,7 @@
   const importFile = async (file: File) => {
     try {
       const { maps, warnings } = importColormaps(await file.text());
-      shared.colormap = findColormap(maps[0].id)!;
+      edit.colormap = findColormap(maps[0].id)!;
       say([`Imported ${maps.map((m) => m.name).join(', ')}.`, ...warnings].join(' '));
     } catch (e) {
       say(`Could not import ${file.name}: ${e instanceof Error ? e.message : e}`, true);
@@ -178,7 +192,7 @@
       url.search = '';
       url.hash = await encodeLink(save($state.snapshot(shared), await currentView()));
       await copy(url.href);
-      const imported = [shared.colormap, shared.columnColormap].filter((c) => c?.id.startsWith('import:')).map((c) => `"${c!.name}"`);
+      const imported = [...new Set(looks().flatMap((l) => [l.colormap, l.columnColormap]).filter((c) => c?.id.startsWith('import:')).map((c) => `"${c!.name}"`))];
       say(
         imported.length
           ? `Link copied. It names your imported colormap ${imported.join(' and ')}: others get the default colors unless they import it too.`
@@ -238,8 +252,10 @@
   const themeBackground = () => getComputedStyle(document.documentElement).getPropertyValue('--stage-inner').trim();
   const removeMap = (id: string) => {
     removeColormap(id);
-    if (shared.colormap.id === id) shared.colormap = colormaps.builtIn[0];
-    if (shared.columnColormap?.id === id) shared.columnColormap = null;
+    for (const l of looks()) {
+      if (l.colormap.id === id) l.colormap = colormaps.builtIn[0];
+      if (l.columnColormap?.id === id) l.columnColormap = null;
+    }
   };
 
   // The legend can be dragged anywhere over the globe; where it was left is kept in this browser.
@@ -262,14 +278,17 @@
   });
   const resetLegend = () => (legendAt = { x: 0, y: 0 });
 
-  // The map's colormap as drawn: the globe stage reverses it the same way.
-  const mapShown = $derived(shared.reverse ? reversed(shared.colormap) : shared.colormap);
-  // The columns' own color bar, shown while columns are drawn with a map other than the surface's.
-  const columnColors = $derived(
-    stipple && shared.columnScale > 0 && shared.columnColormap && shared.columnColormap.id !== shared.colormap.id
-      ? shared.columnColormap
-      : undefined,
-  );
+  // A look's map colormap as drawn: the globes reverse it the same way.
+  const shown = (l: Look) => (l.reverse ? reversed(l.colormap) : l.colormap);
+  // The legend's rows: the shared look with the globes that follow it (if any do), then each detached globe's.
+  const rows = $derived.by(() => {
+    const following = shared.globes.filter((g) => !g.look);
+    const name = (gs: Globe[]) => `${gs.length > 1 ? 'Globes' : 'Globe'} ${gs.map(number).join(', ')}`;
+    return [
+      ...(following.length ? [{ key: 'shared', name: `${name(following)}${detached ? ' (shared)' : ''}`, look: shared as Look, globe: following[0] }] : []),
+      ...shared.globes.flatMap((g) => (g.look ? [{ key: String(g.id), name: name([g]), look: g.look, globe: g }] : [])),
+    ];
+  });
   let about: ReturnType<typeof About>;
   // The camera: a picture of the globes with their labels, the legend and the timeline (src/ui/screenshot.ts).
   let main: HTMLElement;
@@ -386,7 +405,24 @@
             title="Click: move only this globe with the timeline (again: all). Shift-click: add or remove it."
             onclick={(e) => pickGlobe(c.id, e.shiftKey || e.ctrlKey || e.metaKey)}
           >
+            {#if detached}<span class="num">{number(g)}</span>{/if}
             {tree.path({ selection: g.selection, hover: {} }).join(' › ')} · {g.year}
+          </button>
+          <!-- Detach: the globe gets a copy of the shared look and is drawn and edited on its own; again: back to the
+               shared look. -->
+          <button
+            data-no-shot
+            class="detach"
+            class:own={g.look}
+            aria-pressed={Boolean(g.look)}
+            aria-label={g.look ? 'Use the shared colors and stippling' : 'Give this globe its own colors and stippling'}
+            title={g.look ? 'Own colors and stippling: click to use the shared ones again' : 'Give this globe its own colors and stippling'}
+            onclick={() => toggleLook(g)}
+          >
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+              <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5" />
+              <path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" />
+            </svg>
           </button>
           {#if shared.globes.length > 1}
             <button data-no-shot class="remove" aria-label="Remove this globe" title="Remove this globe" onclick={() => removeGlobe(c.id)}>×</button>
@@ -451,9 +487,9 @@
       </label>
       <ColormapPicker
         label="Colormap"
-        value={shared.colormap}
-        reversed={shared.reverse}
-        onchange={(c) => (shared.colormap = c!)}
+        value={edit.colormap}
+        reversed={edit.reverse}
+        onchange={(c) => (edit.colormap = c!)}
       />
       <SettingsMenu
         onDownloadPng={downloadPng}
@@ -465,9 +501,14 @@
         onAbout={() => about.show()}
         actions={roomy ? [] : compactActions}
       >
+        {#if detached}
+          <div class="setting editing">
+            {focus.look ? `Colors and stippling of globe ${number(focus)} (its own)` : 'Colors and stippling shared by the globes'}
+          </div>
+        {/if}
         <label class="setting switch">
           Reverse colormap
-          <input type="checkbox" role="switch" bind:checked={shared.reverse} />
+          <input type="checkbox" role="switch" checked={edit.reverse} onchange={(e) => (edit.reverse = e.currentTarget.checked)} />
         </label>
         <label class="setting switch">
           Trackball rotation
@@ -475,7 +516,7 @@
         </label>
         <label class="setting">
           Stippling
-          <select bind:value={shared.stipple}>
+          <select value={edit.stipple} onchange={(e) => (edit.stipple = e.currentTarget.value)}>
             <option value="">Off</option>
             {#each metric.statistics as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
           </select>
@@ -489,7 +530,7 @@
             step={stipple ? (stipple.extent[1] - stipple.extent[0]) / 200 : 0.01}
             disabled={!stipple}
             value={threshold}
-            oninput={(e) => (shared.thresholds[thresholdKey] = Number(e.currentTarget.value))}
+            oninput={(e) => (edit.thresholds[thresholdKey] = Number(e.currentTarget.value))}
           />
         </label>
         <label class="setting">
@@ -499,7 +540,7 @@
             min={STIPPLE_SIZE.min}
             max={STIPPLE_SIZE.max}
             step="0.5"
-            disabled={!shared.stipple}
+            disabled={!anyStipple}
             bind:value={shared.stippleSize}
           />
         </label>
@@ -510,7 +551,7 @@
             min={COLUMN_SCALE.min}
             max={COLUMN_SCALE.max}
             step="0.01"
-            disabled={!stipple}
+            disabled={!anyStipple}
             bind:value={shared.columnScale}
           />
         </label>
@@ -519,13 +560,13 @@
           <span class="stepper">
             <button
               aria-label="Lower the height multiplier"
-              disabled={!stipple || shared.columnMultiplier <= COLUMN_MULTIPLIER.min}
+              disabled={!anyStipple || shared.columnMultiplier <= COLUMN_MULTIPLIER.min}
               onclick={() => shared.columnMultiplier--}>−</button
             >
             <output>×{shared.columnMultiplier}</output>
             <button
               aria-label="Raise the height multiplier"
-              disabled={!stipple || shared.columnMultiplier >= COLUMN_MULTIPLIER.max}
+              disabled={!anyStipple || shared.columnMultiplier >= COLUMN_MULTIPLIER.max}
               onclick={() => shared.columnMultiplier++}>+</button
             >
           </span>
@@ -535,9 +576,9 @@
           <ColormapPicker
             label="Column colors"
             none="Same as map"
-            value={shared.columnColormap}
+            value={edit.columnColormap}
             disabled={!stipple}
-            onchange={(c) => (shared.columnColormap = c)}
+            onchange={(c) => (edit.columnColormap = c)}
           />
         </div>
         <button class="reset" onclick={resetLegend}>Reset legend position</button>
@@ -566,21 +607,33 @@
       use:draggable={{ at: legendAt, move: (at) => (legendAt = at) }}
       ondblclick={(e) => !(e.target as Element).closest('input, button') && resetLegend()}
     >
-      {@render scale(`${metric.name}, ${metric.units}`, mapShown, shared.ranges, 'Color range')}
-      {#if stipple}
-        <div class="extra">
-          <i class="dots" aria-hidden="true"></i>Stippling: {stipple.name.toLowerCase()}
-          <span>dots where ≥ {fmt(threshold, stipple.units)}</span>
-          {#if shared.columnScale > 0}
-            <span>columns: height ∝ value, tallest at ≥ {fmt(stipple.range[1], stipple.units)}</span>
+      <!-- One row per look; with a globe detached, the metric heads the panel and each row names its globes. -->
+      {#if detached}<div>{metric.name}, {metric.units}</div>{/if}
+      {#each rows as row (row.key)}
+        <!-- The stippling's wording comes from the row's first globe's node ("of 10 models", "of 50 members"). -->
+        {@const m = (datasets.get(row.globe.node) ?? dataset).metrics.find((x) => x.id === metric.id) ?? metric}
+        {@const st = m.statistics.find((s) => s.id === row.look.stipple)}
+        {@const t = st ? (row.look.thresholds[`${m.id}/${st.id}`] ?? st.threshold) : 0}
+        {@const own = row.look.columnColormap}
+        {@const label = detached ? `${row.name} color range` : 'Color range'}
+        <div class="look" class:rows={detached}>
+          {@render scale(detached ? row.name : `${metric.name}, ${metric.units}`, shown(row.look), row.look.ranges, label)}
+          {#if st}
+            <div class="extra">
+              <i class="dots" aria-hidden="true"></i>Stippling: {st.name.toLowerCase()}
+              <span>dots where ≥ {fmt(t, st.units)}</span>
+              {#if shared.columnScale > 0}
+                <span>columns: height ∝ value, tallest at ≥ {fmt(st.range[1], st.units)}</span>
+              {/if}
+            </div>
+          {/if}
+          {#if st && shared.columnScale > 0 && own && own.id !== row.look.colormap.id}
+            <div class="extra">
+              {@render scale(`Column colors: ${metric.name.toLowerCase()}, ${metric.units}`, own, row.look.columnRanges, `Column ${label.toLowerCase()}`)}
+            </div>
           {/if}
         </div>
-      {/if}
-      {#if columnColors}
-        <div class="extra">
-          {@render scale(`Column colors: ${metric.name.toLowerCase()}, ${metric.units}`, columnColors, shared.columnRanges, 'Column color range')}
-        </div>
-      {/if}
+      {/each}
     </section>
 
     <About mock={catalog.mock ?? false} bind:this={about} />
@@ -653,6 +706,30 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     padding: 2px 10px;
+  }
+  .cell-label .num {
+    margin-right: 6px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.7;
+  }
+  .cell-label .detach {
+    display: flex;
+    align-items: center;
+    padding: 0 4px;
+    opacity: 0.6;
+  }
+  .cell-label .detach:last-child {
+    padding-right: 10px;
+  }
+  .cell-label .detach.own {
+    opacity: 1;
+    color: var(--accent);
+  }
+  .cell-label.selected .detach.own {
+    color: inherit;
+  }
+  .cell-label .detach:hover {
+    opacity: 1;
   }
   .cell-label .remove {
     padding: 0 8px 0 2px;
@@ -905,6 +982,12 @@
   }
   .background .reset {
     padding: 0;
+  }
+  .editing {
+    color: var(--muted);
+  }
+  .look.rows {
+    margin-top: 8px;
   }
   .setting {
     display: flex;

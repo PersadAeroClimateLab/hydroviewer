@@ -1,14 +1,43 @@
 import type { Selection } from '../data/tree';
+import type { Colormap } from '../viewports/colormaps';
 
 // The globes side by side (docs/llm/MULTI_GLOBE_PLAN.md): each shows its own node of the data tree at its own year;
-// everything else (metric, colors, stippling, orientation) is shared. Plain functions over plain data, so the
-// viewports (no Svelte) and the tests can use them.
+// everything else (metric, stippling geometry, orientation) is shared, and so is the look, unless a globe has its own
+// (docs/llm/PER_GLOBE_LOOK_PLAN.md). Plain functions over plain data, so the viewports (no Svelte) and the tests can
+// use them.
 export interface Globe {
   id: number;
   selection: Selection; // the data tree's pick for this globe
   node: string; // the key of the node shown, set once it has loaded
   year: number;
+  look?: Look; // its own look ("detached"); without one, the shared look
 }
+
+// How a globe's data is colored and marked, which the legend explains: by the shared state for every globe, or
+// whole by a detached globe (never in part, so a globe either follows the shared look or owns all of it).
+export interface Look {
+  colormap: Colormap;
+  reverse: boolean;
+  columnColormap: Colormap | null;
+  stipple: string;
+  thresholds: Record<string, number>;
+  ranges: Record<string, [number, number]>;
+  columnRanges: Record<string, [number, number]>;
+}
+
+// A look of its own, so that changing one never changes the other (colormaps are replaced, never edited in place).
+export const copyLook = (l: Look): Look => ({
+  colormap: l.colormap,
+  reverse: l.reverse,
+  columnColormap: l.columnColormap,
+  stipple: l.stipple,
+  thresholds: { ...l.thresholds },
+  ranges: { ...l.ranges },
+  columnRanges: { ...l.columnRanges },
+});
+
+// The look a globe is drawn with.
+export const lookOf = (g: Globe, shared: Look): Look => g.look ?? shared;
 
 // `focus` is the globe the data tree edits and the timeline charts; `selected` are the globes the timeline moves
 // (none: all of them).
@@ -35,7 +64,7 @@ export function pick(s: Pick<Globes, 'focus' | 'selected'>, id: number, additive
   return { focus: selected.at(-1) ?? s.focus, selected };
 }
 
-// A new globe: a copy of the focused one (pick, node and year), placed after it and focused, so the data tree then
+// A new globe: a copy of the focused one (pick, node, year and its own look if it has one), placed after it and focused, so the data tree then
 // edits it. If globes were selected, it replaces them (the timeline charts the focus, so it should also move it).
 // Unchanged at `max` globes.
 export function add(s: Globes, max: number): Globes {
@@ -43,7 +72,7 @@ export function add(s: Globes, max: number): Globes {
   const f = focused(s);
   const id = Math.max(...s.globes.map((g) => g.id)) + 1;
   const globes = [...s.globes];
-  globes.splice(globes.indexOf(f) + 1, 0, { ...f, id, selection: { ...f.selection } });
+  globes.splice(globes.indexOf(f) + 1, 0, { ...f, id, selection: { ...f.selection }, ...(f.look ? { look: copyLook(f.look) } : {}) });
   return { globes, focus: id, selected: s.selected.length ? [id] : [] };
 }
 
