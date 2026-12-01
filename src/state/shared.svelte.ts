@@ -19,6 +19,8 @@ export const COLUMN_MULTIPLIER = { min: 1, max: 10 };
 // `reverse` draws the map's colormap back to front (globe, color bar, PNG, and the columns while they follow the map).
 // `columnColormap` colors the columns (still by the metric's value) with a map of their own; null: the map's.
 // `spin`: the globe turns slowly on its own (on unless the system asks for reduced motion).
+// `trackball` (default): a drag turns the globes about any axis (over the poles, north no longer kept up); off: north
+// stays up. Not in saved views or links, which assume north up: a tilted view reopens upright around the same centre.
 // `stippleSize` is the spacing of stipple dots in degrees; each dot's radius (and its column's) is a fixed share of it. `thresholds`
 // holds stipple thresholds moved from their statistic's default, by `<metric>/<statistic>` (units differ per metric).
 // `ranges` and `columnRanges` hold color ranges moved from the metric's display range, by metric id: the map's, and
@@ -33,6 +35,7 @@ export const shared = $state<{
   insetTop: number;
   insetBottom: number;
   spin: boolean;
+  trackball: boolean;
   globes: Globe[];
   focus: number;
   selected: number[];
@@ -53,6 +56,7 @@ export const shared = $state<{
   insetTop: 0,
   insetBottom: 0,
   spin: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  trackball: true,
   globes: [],
   focus: 0,
   selected: [],

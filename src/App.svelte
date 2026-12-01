@@ -20,7 +20,7 @@
   import SettingsMenu from './ui/SettingsMenu.svelte';
   import ViewportHost from './ui/ViewportHost.svelte';
   import { download, fieldPng } from './viewports/exportPng';
-  import { rotationGif } from './ui/rotationGif';
+  import { GIF, rotationGif } from './ui/rotationGif';
   import { screenshot } from './ui/screenshot';
   import { bakeLut, LUT_SIZE, reversed, type Colormap } from './viewports/colormaps';
   import { FILL, globeStage, START, type Cell } from './viewports/globeStage';
@@ -117,6 +117,11 @@
   const addGlobe = () => Object.assign(shared, add(shared, max));
   const removeGlobe = (id: number) => Object.assign(shared, remove(shared, id));
   narrow.addEventListener('change', () => (wide = !narrow.matches));
+  // The top row has room for every tool from about 840 px (with the metric pane and tree chip beside them); below
+  // it Copy link, the camera and Turn north up move into the gear menu.
+  const compact = matchMedia('(max-width: 840px)');
+  let roomy = $state(!compact.matches);
+  compact.addEventListener('change', () => (roomy = !compact.matches));
   let paneOpen = $state(!narrow.matches);
   let paneWidth = $state(0);
   const HUD_PADDING = 16;
@@ -277,6 +282,7 @@
   // The camera: a picture of the globes with their labels, the legend and the timeline (src/ui/screenshot.ts).
   let main: HTMLElement;
   let shooting = $state(false);
+  const northUp = () => stageCanvas().dispatchEvent(new Event('northup'));
   const savePicture = async () => {
     shooting = true; // also drops the selection's highlight from the picture (class:shooting)
     await tick();
@@ -314,6 +320,13 @@
       gif = undefined;
     }
   };
+  // The tools that leave the top row on smaller screens (`roomy`), as gear menu entries.
+  const compactActions = $derived([
+    { label: 'Copy link', note: 'A link to this view', run: copyLink },
+    { label: 'Picture (PNG)', note: 'The globes as they are now', run: savePicture, disabled: shooting },
+    { label: 'Rotation (GIF)', note: `One full turn, a ${GIF.seconds} s loop`, run: saveGif, disabled: shooting },
+    { label: 'Turn north up', note: 'Upright around the point facing you', run: northUp, disabled: !shared.trackball },
+  ]);
   const step = (by: number) => {
     const year = Math.min(years[1], Math.max(years[0], focus.year + by));
     timed(shared).forEach((g) => (g.year = year));
@@ -411,18 +424,32 @@
     />
 
     <section class="panel tools" data-no-shot>
-      <button class="tool" aria-label="Copy a link to this view" title="Copy a link to this view" onclick={copyLink}>
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"
-          />
-        </svg>
-      </button>
-      <CameraMenu busy={shooting} onPicture={savePicture} onGif={saveGif} />
+      {#if roomy}
+        <button class="tool" aria-label="Copy a link to this view" title="Copy a link to this view" onclick={copyLink}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"
+            />
+          </svg>
+        </button>
+        <CameraMenu busy={shooting} onPicture={savePicture} onGif={saveGif} />
+        <button
+          class="tool"
+          aria-label="Turn north up"
+          title="Turn north up"
+          disabled={!shared.trackball}
+          onclick={northUp}
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path fill="currentColor" d="M12 2l4 10h-8z" />
+            <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M8 12h8l-4 10z" />
+          </svg>
+        </button>
+      {/if}
       <label class="switch">
         <input type="checkbox" role="switch" bind:checked={shared.spin} />
         <span class="switch-text">Spin</span>
@@ -441,10 +468,15 @@
         imported={colormaps.imported}
         onRemove={removeMap}
         onAbout={() => about.show()}
+        actions={roomy ? [] : compactActions}
       >
         <label class="setting switch">
           Reverse colormap
           <input type="checkbox" role="switch" bind:checked={shared.reverse} />
+        </label>
+        <label class="setting switch">
+          Trackball rotation
+          <input type="checkbox" role="switch" bind:checked={shared.trackball} />
         </label>
         <label class="setting">
           Stippling
@@ -947,7 +979,6 @@
 
   @media (max-width: 720px) {
     /* Phones: the data tree's chip gets its own row; the open tree and metric pane cover the page instead. */
-    /* The tools row is tight with the link and camera buttons: smaller gaps. */
     .tools {
       gap: 4px;
       padding: 4px;
@@ -968,7 +999,7 @@
         'chip chip' auto
         'notice notice' 1fr
         'legend .' auto
-        'time time' auto / 1fr auto;
+        'time time' auto / minmax(0, 1fr) auto;
     }
     .track {
       height: 88px;

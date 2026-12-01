@@ -17,9 +17,10 @@ overhaul (2026-11-17), the data tree (`docs/llm/DATA_TREE_PLAN.md`, plan step 8b
 (`docs/llm/MULTI_GLOBE_PLAN.md`, step 8c: selection, per-globe years, a grid fitted to 1–6 globes with + and ×), real
 data (step 8), saved views and links (step 10). Next steps are not chosen yet (candidates at the end of the plan's
 §8). `App.svelte` is a full-screen stage of three.js globes side by side (`src/viewports/globeStage.ts`, one
-`globe.ts` per globe) with floating panels, on **data read from the bucket**: in dev the real bucket
-(`CMIP6_DIR`) or the mock (a multi-model, multi-scenario ensemble of analytic 360 × 180 annual fields for 1950–2100
-written by `prep/make_mock.py`), both in one layout; see Data path. `main.ts` loads the bucket's `catalog.json`
+`globe.ts` per globe) with floating panels, on **data read from the bucket**: in dev too the R2 bucket
+(`VITE_DATA_URL` in `.env`; local copies removed 2026-12-01 to save space), or a local one through the emulator: the
+mock (a multi-model, multi-scenario ensemble of analytic 360 × 180 annual fields for 1950–2100 written by
+`prep/make_mock.py`) or a pipeline build, both in one layout; see Data path. `main.ts` loads the bucket's `catalog.json`
 (`loadCatalog()`), sets up one globe on the tree's first selection (the SSP2-4.5 multi-model mean), or on a view
 link's focused globe when the page was opened from one (`#v1=…`, see Saved views), opens it (`openNode()` in
 `src/data/catalog.ts`) and then mounts `App` with it, its years and the link, whose view App then applies; if that fails the page shows only
@@ -80,7 +81,13 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   coastlines, a faint rim halo. Grab-to-rotate keeps the grabbed point under the pointer (`grab.ts`, north
   stays up, a flick coasts to a stop) within 30% of the globe's on-screen radius; beyond that `softLimit()` eases it
   so the globe turns slower and slower toward the edge and stops past it (the edge is where a pixel covers a
-  large angle and dragging got erratic). OrbitControls only zooms. Spins on its own by default (`shared.spin`; a turn in 90 s, eastward, paused
+  large angle and dragging got erratic). OrbitControls only zooms. **Trackball rotation** (branch `trackball-camera`, 2026-12-01;
+  a switch in the gear menu, `shared.trackball`, on by default): the globes turn about any axis by the shortest
+  rotation that keeps the grabbed point under the pointer (over the poles, rolling), flicks coast about that axis and
+  the spin turns them about their own (tilted) axis; switching off sets them upright around the point facing the
+  camera. The **Turn north up** button (a compass needle, right of the camera; disabled with the trackball off) eases
+  them upright around that point over 500 ms (a `northup` event on the stage's canvas). Saved views and links assume
+  north up, so the schema is unchanged: a tilted view reopens upright around the same centre. Spins on its own by default (`shared.spin`; a turn in 90 s, eastward, paused
   while grabbed and until a flick has coasted out; off by default under `prefers-reduced-motion`), toggled by the
   Spin switch left of the colormap (a checkbox with `role="switch"`; on phones only the switch shows, its word stays
   for screen readers). Draws only while something moves, so every frame while spinning and nothing while idle
@@ -121,9 +128,14 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   (the focused globe's `selection.member`, also one without maps) is drawn in the accent color, and the line nearest the pointer
   (within 6 px at its year) in the text color, named with its value top right; both are an SVG overlay redrawn on
   its own (`mark()`), not the chart.
+- **Smaller screens** (up to 840 px, `roomy` in `App.svelte`, a breakpoint of its own: the desktop top row of pane,
+  tree chip and tools overflows below about 830 px): Copy link, the camera's two pictures and Turn north up leave
+  the top row for the top of the gear menu (`actions` on `SettingsMenu`), leaving Spin, the colormap and the gear;
+  the closed metric pane's chip shrinks (the metric's name elided), so 320 px phones keep the gear and the
+  timeline's ▶.
 - **Copy link** (top right, left of the camera): copies a link to the view (Saved views below) and says so in a
   notice (naming any imported colormap in use, which others must import themselves).
-- **Camera** (top right, left of the Spin switch; a menu, `src/ui/CameraMenu.svelte`): **Picture (PNG)** saves a PNG (`hydroviewer-<metric>-<year>.png`, 2× pixels) of the
+- **Camera** (top right, left of Turn north up and the Spin switch; a menu, `src/ui/CameraMenu.svelte`): **Picture (PNG)** saves a PNG (`hydroviewer-<metric>-<year>.png`, 2× pixels) of the
   globes with their labels, the legend and the timeline under a heading ("Hydroviewer · Precipitation, mm/day"),
   without the tree, metric pane, tools, menus, notices, × buttons and range sliders (all marked `data-no-shot`) or the
   selection's highlight (`class:shooting` on `main`). `src/ui/screenshot.ts`: the globes' canvas is read through a
@@ -136,7 +148,9 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   background and the heading) and one over them (labels, legend, timeline); each frame turns the globes with
   `setview` and copies the canvas through a `draw` event (redrawn and handed over in the same task, no PNG); gifenc
   (loaded on click) maps every frame to one palette from 8 frames spread over the turn and writes only the changed
-  pixels. A cover with "Making the GIF… n / 300" and Cancel holds the page still; the view is restored after. Made in
+  pixels. A cover with "Making the GIF… n / 300" and Cancel holds the page still; the view is restored after.
+  Always north up: frames are turned with `setview`, which sets the globes upright, so a trackball's tilt is dropped
+  and the globes stay north up after the GIF (decided 2026-12-01: no GIFs of tilted or inverted globes). Made in
   the browser and downloaded, never stored. 60 fps is impossible in a GIF (delays in 1/100 s; browsers slow anything
   under 20 ms to 100 ms) and 50 fps measured 14–17 MB.
 - **Colormap** picker (`src/ui/ColormapPicker.svelte`, top right with no word beside it since 2026-11-30, also the
@@ -176,11 +190,11 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   (`src/state/colormaps.svelte.ts`). `bakeLut()` in `src/viewports/colormaps.ts` blends the points in Lab or RGB
   into one 1024-entry table that the globe shader, color bars and PNG all sample. Opacity is ignored.
 
-Shared state is `{ colormap, reverse, background, metric, insetLeft, insetTop, insetBottom, spin, globes, focus, selected, stipple, columnScale, columnMultiplier, columnColormap, stippleSize, thresholds, ranges, columnRanges }` (`src/state/shared.svelte.ts`; the colormap object itself, so viewports need no
+Shared state is `{ colormap, reverse, background, metric, insetLeft, insetTop, insetBottom, spin, trackball, globes, focus, selected, stipple, columnScale, columnMultiplier, columnColormap, stippleSize, thresholds, ranges, columnRanges }` (`src/state/shared.svelte.ts`; the colormap object itself, so viewports need no
 registry). Real data is in the same layout as the mock (the pipeline writes `catalog.json` and annual
 metrics from daily `pr`; model set decided 2026-11-19: 10 models in all four SSPs, at most 10
-members each, `docs/llm/DATA_VOLUME.md` §4b; built 2026-11-20 into `.../cmip6-full`, served in dev with `CMIP6_DIR`,
-uploaded to R2 and read on Pages; display ranges in `prep/bucket.py`'s `METRICS` set from its 99th percentiles,
+members each, `docs/llm/DATA_VOLUME.md` §4b; built 2026-11-20 into `.../cmip6-full`, uploaded to R2 and read
+on Pages and in dev (the local copy removed 2026-12-01); display ranges in `prep/bucket.py`'s `METRICS` set from its 99th percentiles,
 shared with the mock, whose bucket keeps the old ranges until regenerated).
 
 **Saved views** (branch `saved-state`, `DEV_PLAN.md` phase 10): the gear menu's **Save view…** downloads
@@ -244,19 +258,24 @@ docker compose build web                          # after changing package.json 
   2026-11-17: `app.css` without `.panel`, so every panel lost its background).
 - Vite only accepts the `localhost` and `web` hosts (`allowedHosts`); add others in `vite.config.ts`.
 - The sandbox does not publish ports to the host by itself; see the parent CLAUDE.md (`sbx ports`).
-  Publish 5173 and 9000 (your browser fetches the data from `http://localhost:9000`).
+  Publish 5173 (the page reads R2 directly); also 9000 only when serving a local bucket with the emulator.
 
 ## Data path
 
 - **Source:** the public `cmip6-pds` S3 bucket (Zarr v2, blosc, chunks of ~100 MB). It is only a
   source: the app cannot use it directly. Keys are
   `CMIP6/<activity>/<institution>/<model>/<experiment>/<member>/<table>/<variable>/<grid>/<version>/`.
+- **Development reads R2** (decided 2026-12-01, to save local space): `VITE_DATA_URL` in `.env` is the R2 bucket,
+  so the dev page needs no emulator, and the local data directories (`mock`, `cmip6-full`) are empty on purpose. The
+  emulator, the mock and the pipeline stay for building or testing a new bucket (regenerate into the data directory,
+  serve it, then upload under a new prefix, `DEV_PLAN.md` §6 Bucket); with both empty it serves nothing
+  (`catalog.json` 404).
 - **Data directory:** prep writes into `$DATA_DIR` (set in `.env`, gitignored; default `./data`), the mock. The
   emulator serves the real CMIP6 bucket `$CMIP6_DIR` instead when that is set and holds a `catalog.json`, else
   `$DATA_DIR` (`tools/bucket/choose-bucket.sh`; `docker compose logs data` says which). Each data directory is one
   bucket root. Here they live outside the repo, because home is snapshotted:
-  `/home/oxygen/Downloads/hydroviewer_data/mock` (the mock, `DATA_DIR`), `.../cmip6-full` (the real bucket from the
-  pipeline, 52.5 GB, `CMIP6_DIR` in the current `.env`; its work files in `.../work-full`, 53 GB), `.../cmip6` (the
+  `/home/oxygen/Downloads/hydroviewer_data/mock` (the mock, `DATA_DIR`; empty), `.../cmip6-full` (where the pipeline
+  built the real bucket, 52.5 GB, `CMIP6_DIR` in `.env`; empty since it is on R2), `.../cmip6` (the
   GFDL-CM4 slice below; no `catalog.json`, so the app cannot open it yet) and `.../colormaps` (ColorMoves test
   files). To switch, edit `.env` (comment out `CMIP6_DIR` for the mock) or prefix a command with `CMIP6_DIR=`, then
   `docker compose up -d data`.
@@ -318,8 +337,8 @@ docker compose build web                          # after changing package.json 
 - **Coastlines** are a committed app asset, not bucket data. Regenerate `src/assets/coastlines.json`
   (Natural Earth 110m, pinned to tag v5.1.2, densified to 1° steps) with
   `docker compose --profile prep run --rm --entrypoint python -v "$PWD/src/assets:/assets" prep make_coastlines.py /assets/coastlines.json`.
-- The browser tool container reaches the emulator with `?data=http://data:9000`. This is cross-origin, so
-  CORS is genuinely exercised.
+- The browser tool's page (`http://web:5173/`) reads R2 like any dev page (it allows any origin); a local bucket is
+  reached with `?data=http://data:9000`. Either is cross-origin, so CORS is genuinely exercised.
 
 ## Browser tool
 
@@ -410,7 +429,7 @@ docker compose --profile tools run --rm browser URL [--shot name.png] [--clip SE
   firewall, git auth, port publishing). It applies here. In particular, dev servers must bind to
   `0.0.0.0` and be published with `sbx ports` to be reachable from the host.
 - Data goes in `/home/oxygen/Downloads/hydroviewer_data/` (read-write, outside the snapshotted home), never in
-  the repo. `/home/oxygen/Documents/Lantern/` (read-only) is an earlier ensemble viewer with visualizations to
+  the repo; the bucket directories are kept empty while development reads R2. `/home/oxygen/Documents/Lantern/` (read-only) is an earlier ensemble viewer with visualizations to
   bring over (catalogue picker, plume, uncertainty fractions).
 - Use `bash -l -c "..."` if a tool is not found on PATH.
 - **Docker's disk is small (about 9.8 GB).** The Playwright image alone is 3.6 GB and build cache piles up.
@@ -428,5 +447,5 @@ docker compose --profile tools run --rm browser URL [--shot name.png] [--clip SE
   `?data=`. Its CORS does not allow `http://web:5173`, so the browser tool needs a localhost forwarder for it.
 - 2026-12-01: the real bucket on R2 (`https://hydroviewer.bandicoots.net/v1`, `catalog.json` dated 2026-11-20, not
   the mock, 40 runs) serves every object with `Cache-Control: public, max-age=31536000, immutable`, `catalog.json`
-  included, so a rebuilt bucket goes under a new prefix (with `DATA_URL` changed), never over `/v1` (decided
+  included, and allows any origin (`Access-Control-Allow-Origin: *`); a rebuilt bucket goes under a new prefix (with `DATA_URL` changed), never over `/v1` (decided
   2026-12-01, `DEV_PLAN.md` §6 Bucket). The deployed page's bundle reads this URL.

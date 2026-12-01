@@ -96,7 +96,9 @@ Our bucket mirrors its key path: `CMIP6/<activity>/<institution>/<model>/<experi
 
 ### Dev bucket emulator
 
-Each data directory is one bucket root. `$DATA_DIR` (in `.env`, default `./data`) is the one prep writes into and, by default, the emulator serves (the mock); `$CMIP6_DIR`, when set and holding a `catalog.json`, is served instead (decided 2026-11-20, `tools/bucket/choose-bucket.sh`); data lives outside the repo (decided 2026-11-17: in the sandbox, `/home/oxygen/Downloads/hydroviewer_data/{mock,cmip6}`, because home is snapshotted), and switching is `docker compose up -d data` after changing it. The `data` compose service is nginx serving that bucket with S3-style read behaviour (config in `tools/bucket/default.conf`): `Access-Control-Allow-Origin: *`, preflight, `Range`, ETag, `Content-Range` exposed, no compression, 404 for missing keys, `Cache-Control: no-cache` (2026-11-20: without it a browser kept the mock's catalog and stores for hours after a switch to the real data, by its heuristic from `Last-Modified`). Its access log shows which keys a page reads, i.e. what must be uploaded. Measured 2026-11-16 with the removed grid shell: 19 keys, 3.4 MB of the 352 MB store (all of `aggregates.zarr` plus one `map.zarr` chunk); a time control will need every `map.zarr` chunk.
+Each data directory is one bucket root. `$DATA_DIR` (in `.env`, default `./data`) is the one prep writes into and, by default, the emulator serves (the mock); `$CMIP6_DIR`, when set and holding a `catalog.json`, is served instead (decided 2026-11-20, `tools/bucket/choose-bucket.sh`); data lives outside the repo (decided 2026-11-17: in the sandbox, `/home/oxygen/Downloads/hydroviewer_data/{mock,cmip6}`, because home is snapshotted), and switching is `docker compose up -d data` after changing it. Since 2026-12-01 development reads the R2 bucket
+(`VITE_DATA_URL`) and the local bucket directories are kept empty to save space; the emulator serves a bucket only
+while one is being built or tested. The `data` compose service is nginx serving that bucket with S3-style read behaviour (config in `tools/bucket/default.conf`): `Access-Control-Allow-Origin: *`, preflight, `Range`, ETag, `Content-Range` exposed, no compression, 404 for missing keys, `Cache-Control: no-cache` (2026-11-20: without it a browser kept the mock's catalog and stores for hours after a switch to the real data, by its heuristic from `Last-Modified`). Its access log shows which keys a page reads, i.e. what must be uploaded. Measured 2026-11-16 with the removed grid shell: 19 keys, 3.4 MB of the 352 MB store (all of `aggregates.zarr` plus one `map.zarr` chunk); a time control will need every `map.zarr` chunk.
 
 ### Sizes (float32, 1°)
 
@@ -289,10 +291,22 @@ Done since, all merged into `main` (open points noted per phase):
     with labels, legend, timeline and heading; Cancel partway and completion both restore the view; 81 s here with
     software graphics (a GPU is several times faster).
 
+12. **Trackball rotation** (branch `trackball-camera`, 2026-12-01). The globes turn about any axis by default
+    (`shared.trackball`; a gear-menu switch goes back to the north-up drag): the orientation is a quaternion turned
+    by the shortest rotation that keeps the grabbed point under the pointer, so it goes over the poles and rolls;
+    flicks coast about their axis and Spin turns the globes about their own (tilted) axis. Chosen over three's
+    TrackballControls, which moves the camera (breaking the fixed camera axis that the light, cells and saved views
+    rely on) and lets the grabbed point drift off the pointer. A **Turn north up** button (right of the camera) eases
+    them upright around the point facing the camera in 500 ms. Decided: saved views and links assume north up (no
+    schema change; a tilted view reopens upright around its centre), and the rotation GIF is always north up (no
+    GIFs of tilted or inverted globes). With it, **smaller screens** (up to 840 px, a breakpoint of its own: the
+    desktop top row overflowed from 721 to ~830 px) move Copy link, the camera's pictures and Turn north up into the
+    gear menu, and the closed metric pane's chip shrinks, so 320 px phones keep the gear and the timeline's ▶.
+
 Next (candidates, not chosen yet):
 
-- Issues found by a one-off profile of the production build against R2 (2026-11-30): phones under ~419 px lose the
-  gear and the timeline's ▶, no message without WebGL 2, landscape phones get the desktop layout, the legend covers
+- Issues found by a one-off profile of the production build against R2 (2026-11-30), less the phone toolbar fixed
+  in phase 12: no message without WebGL 2, landscape phones get the desktop layout, the legend covers
   small phones' globes. Startup is ~0.58 MB, a year step ~183 kB per globe; CPU and memory are not constraints.
 - What is left of phase 9 (student options) and of phase 8 (series layout, `actual_range` on metrics).
 - The region tool (open question below) and the bandwidth proposals in `docs/llm/BANDWIDTH.md`.

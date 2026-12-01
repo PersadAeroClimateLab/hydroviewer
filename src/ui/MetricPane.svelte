@@ -89,6 +89,11 @@
     gap: 8px;
     align-items: center;
     padding: 6px 12px 6px 6px;
+    max-width: 100%; /* shrinks on the narrowest phones, eliding the metric's name */
+    box-sizing: border-box;
+  }
+  .chip > div {
+    min-width: 0;
   }
   header {
     display: flex;
@@ -102,6 +107,9 @@
   .chip p {
     margin: 0;
     color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .dataset {
     margin: 6px 0 12px;
