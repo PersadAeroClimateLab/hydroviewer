@@ -137,11 +137,10 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   notice (naming any imported colormap in use, which others must import themselves).
 - **Camera** (top right, left of Turn north up and the Spin switch; a menu, `src/ui/CameraMenu.svelte`): **Picture (PNG)** saves a PNG (`hydroviewer-<metric>-<year>.png`, 2× pixels) of the
   globes with their labels, the legend and the timeline under a heading ("Hydroviewer · Precipitation, mm/day"),
-  without the tree, metric pane, tools, menus, notices, × buttons and range sliders (all marked `data-no-shot`) or the
+  without the tree, metric pane, tools, menus, notices, × buttons and the color range's thumbs (all marked `data-no-shot`) or the
   selection's highlight (`class:shooting` on `main`). `src/ui/screenshot.ts`: the globes' canvas is read through a
   `capture` event that redraws and calls back in the same task (no `preserveDrawingBuffer`), laid over the canvas as
-  an image while html-to-image renders `main`, then cropped to the cells, legend and timeline. The legend panel keeps
-  its on-screen height, so a little space is left where its range slider was. **Rotation (GIF)**
+  an image while html-to-image renders `main`, then cropped to the cells, legend and timeline. **Rotation (GIF)**
   (`src/ui/rotationGif.ts`, 2026-11-30) saves `hydroviewer-<metric>-<year>.gif`: one full eastward turn of the globes,
   framed like the PNG, looping, 720 px wide, 25 fps, 12 s (300 frames 1.2° apart; 7.6–9.2 MB measured for one to
   three globes). The page around the globes is drawn once (html-to-image) as a layer under them (the stage's
@@ -170,12 +169,17 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   the menu (not a floating window, which the scrolling menu would clip; not the native color input, whose system
   dialog has a confirm button and cannot be changed): a hue and saturation wheel, a brightness slider and the hex
   code, each change applied at once; Escape closes only it. The tools panel sits above the timeline, and above the
-  legend while its menu is open; the menu scrolls on short screens), **color bar** (bottom left, a
-  canvas drawn from the same lookup table as the globe). Under each color bar (the map's, and the columns' while
-  they have their own colormap) a double slider (`src/ui/RangeSlider.svelte`: two overlaid native range inputs, only
-  the thumbs take the pointer, kept a step apart) moves its min and max within the metric's display range (metrics
-  have no `actual_range` yet, so it cannot widen past it); moved ranges live in `shared.ranges` and
-  `shared.columnRanges` by metric id, a Reset link appears under a moved one, the globe only sets uniforms (columns
+  legend while its menu is open; the menu scrolls on short screens), **color bar** (bottom left;
+  `src/ui/ColorScale.svelte`, 2026-12-01: one for the map, and one for the columns while they have their own
+  colormap). The bar is a canvas on the metric's display range, drawn from the same lookup table as the globe: the
+  colormap runs between the picked min and max and the bar holds the end colors beyond them, as the globe does, so
+  each place on the bar is one value in its globe color. The min and max are a double slider's two thumbs on the bar
+  itself (`src/ui/RangeSlider.svelte`: two overlaid native range inputs, only the thumbs take the pointer, kept a
+  step apart, the bar as their track), within the display range (metrics have no `actual_range` yet, so it cannot
+  widen past it). Labels under the thumbs give the picked values, joined into one "lo–hi" between them where they
+  would touch; while moved, the display range's ends are labelled too (muted, hidden where they would touch another
+  label; all measured). Moved ranges live in `shared.ranges` and `shared.columnRanges` by metric id, a Reset link
+  appears on a moved one's heading line (so the pictures, which leave it out, keep no gap), the globe only sets uniforms (columns
   without their own colormap follow the map's range) and the PNG export uses the map's range. The legend panel is
   draggable anywhere over the globe (`src/ui/draggable.ts`, a Svelte action: pointer or arrow keys while the panel
   itself has focus, kept inside the page, re-clamped on resize; moves by `translate` only, so the globe does not
