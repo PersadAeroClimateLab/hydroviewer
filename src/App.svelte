@@ -16,13 +16,13 @@
   import CameraMenu from './ui/CameraMenu.svelte';
   import ColorPicker from './ui/ColorPicker.svelte';
   import ColormapPicker from './ui/ColormapPicker.svelte';
-  import RangeSlider from './ui/RangeSlider.svelte';
+  import ColorScale from './ui/ColorScale.svelte';
   import SettingsMenu from './ui/SettingsMenu.svelte';
   import ViewportHost from './ui/ViewportHost.svelte';
   import { download, fieldPng } from './viewports/exportPng';
   import { GIF, rotationGif } from './ui/rotationGif';
   import { screenshot } from './ui/screenshot';
-  import { bakeLut, LUT_SIZE, reversed, type Colormap } from './viewports/colormaps';
+  import { reversed, type Colormap } from './viewports/colormaps';
   import { FILL, globeStage, START, type Cell } from './viewports/globeStage';
   import { timeline } from './viewports/timeline';
 
@@ -262,22 +262,14 @@
   });
   const resetLegend = () => (legendAt = { x: 0, y: 0 });
 
-  const paint = (canvas: HTMLCanvasElement, c: Colormap) =>
-    canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(bakeLut(c)), LUT_SIZE, 1), 0, 0);
-  let bar: HTMLCanvasElement;
   // The map's colormap as drawn: the globe stage reverses it the same way.
   const mapShown = $derived(shared.reverse ? reversed(shared.colormap) : shared.colormap);
-  $effect(() => paint(bar, mapShown));
   // The columns' own color bar, shown while columns are drawn with a map other than the surface's.
   const columnColors = $derived(
     stipple && shared.columnScale > 0 && shared.columnColormap && shared.columnColormap.id !== shared.colormap.id
       ? shared.columnColormap
       : undefined,
   );
-  let columnBar = $state<HTMLCanvasElement>();
-  $effect(() => {
-    if (columnBar && columnColors) paint(columnBar, columnColors);
-  });
   let about: ReturnType<typeof About>;
   // The camera: a picture of the globes with their labels, the legend and the timeline (src/ui/screenshot.ts).
   let main: HTMLElement;
@@ -333,15 +325,18 @@
   };
 </script>
 
-<!-- A color bar's range: a double slider within the metric's display range, moved ranges kept by metric. -->
-{#snippet scale(moved: Record<string, [number, number]>, label: string)}
-  {@const value = moved[metric.id] ?? metric.range}
-  <RangeSlider min={metric.range[0]} max={metric.range[1]} {value} {label} onchange={(v) => (moved[metric.id] = v)} />
-  <div class="ticks">
-    <span>{Number(value[0].toPrecision(3))}</span>
-    {#if moved[metric.id]}<button data-no-shot class="reset-range" onclick={() => delete moved[metric.id]}>Reset</button>{/if}
-    <span>{Number(value[1].toPrecision(3))}</span>
-  </div>
+<!-- A color bar on the metric's display range, its color range moved on the bar itself; moved ranges kept by metric. -->
+{#snippet scale(title: string, colormap: Colormap, moved: Record<string, [number, number]>, label: string)}
+  <ColorScale
+    {title}
+    {colormap}
+    min={metric.range[0]}
+    max={metric.range[1]}
+    value={moved[metric.id] ?? metric.range}
+    {label}
+    onchange={(v) => (moved[metric.id] = v)}
+    onreset={moved[metric.id] ? () => delete moved[metric.id] : undefined}
+  />
 {/snippet}
 
 <svelte:window onhashchange={linkChanged} />
@@ -571,9 +566,7 @@
       use:draggable={{ at: legendAt, move: (at) => (legendAt = at) }}
       ondblclick={(e) => !(e.target as Element).closest('input, button') && resetLegend()}
     >
-      <div>{metric.name}, {metric.units}</div>
-      <canvas class="bar" width={LUT_SIZE} height="1" bind:this={bar}></canvas>
-      {@render scale(shared.ranges, 'Color range')}
+      {@render scale(`${metric.name}, ${metric.units}`, mapShown, shared.ranges, 'Color range')}
       {#if stipple}
         <div class="extra">
           <i class="dots" aria-hidden="true"></i>Stippling: {stipple.name.toLowerCase()}
@@ -584,9 +577,9 @@
         </div>
       {/if}
       {#if columnColors}
-        <div class="extra">Column colors: {metric.name.toLowerCase()}, {metric.units}</div>
-        <canvas class="bar" width={LUT_SIZE} height="1" bind:this={columnBar}></canvas>
-        {@render scale(shared.columnRanges, 'Column color range')}
+        <div class="extra">
+          {@render scale(`Column colors: ${metric.name.toLowerCase()}, ${metric.units}`, columnColors, shared.columnRanges, 'Column color range')}
+        </div>
       {/if}
     </section>
 
@@ -817,17 +810,6 @@
     align-self: end;
     font-size: 12px;
   }
-  .bar {
-    display: block;
-    width: 160px;
-    height: 10px;
-    margin: 2px 0;
-  }
-  .ticks {
-    display: flex;
-    justify-content: space-between;
-    width: 160px;
-  }
   .extra {
     margin-top: 6px;
     max-width: 220px;
@@ -845,15 +827,6 @@
     min-width: 2.2em;
     text-align: center;
     font-variant-numeric: tabular-nums;
-  }
-  .reset-range {
-    font: inherit;
-    color: var(--muted);
-    background: none;
-    border: 0;
-    padding: 0;
-    text-decoration: underline;
-    cursor: pointer;
   }
   .stepper button {
     font: inherit;
