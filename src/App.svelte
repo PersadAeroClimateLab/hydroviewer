@@ -137,10 +137,36 @@
   let roomy = $state(!compact.matches);
   compact.addEventListener('change', () => (roomy = !compact.matches));
   let paneOpen = $state(!narrow.matches);
+
+  // Large interface, for touch-screen kiosks (5 ft wide and more): the panels, menus and globe labels are drawn
+  // KIOSK_ZOOM times larger with CSS `zoom`; the globes' canvas is not zoomed, so it keeps its full resolution. A
+  // setting of the device, kept in this browser, not in saved views or links. The breakpoints (`narrow`, `compact`,
+  // the CSS media queries) stay on the screen's width, so it is meant for screens over 1344 px (840 × 1.6).
+  const KIOSK_ZOOM = 1.6;
+  const KIOSK_KEY = 'hydroviewer.kiosk';
+  let kiosk = $state((() => {
+    try {
+      return localStorage.getItem(KIOSK_KEY) === '1';
+    } catch {
+      return false;
+    }
+  })());
+  const ui = $derived(kiosk ? KIOSK_ZOOM : 1);
+  const setKiosk = (on: boolean) => {
+    kiosk = on;
+    resetLegend(); // its offset is in the panel's own (zoomed) pixels
+    try {
+      localStorage.setItem(KIOSK_KEY, on ? '1' : '0');
+    } catch {
+      // Storage unavailable: the setting lasts for this visit.
+    }
+  };
+
+  // The panels' sizes below are in their own pixels; the insets are the stage's, which `ui` times larger.
   let paneWidth = $state(0);
   const HUD_PADDING = 16;
   $effect(() => {
-    shared.insetLeft = paneOpen && wide ? paneWidth + HUD_PADDING : 0;
+    shared.insetLeft = paneOpen && wide ? (paneWidth + HUD_PADDING) * ui : 0;
   });
 
   // The data tree: closed, a chip reading out the selection; open, a pane under the top row, and the globe centres
@@ -149,12 +175,12 @@
   let treeBottom = $state(0);
   let chipBottom = $state(0);
   $effect(() => {
-    shared.insetTop = (treeOpen && wide ? treeBottom : chipBottom) + 8;
+    shared.insetTop = ((treeOpen && wide ? treeBottom : chipBottom) + 8) * ui;
   });
   // The timeline: no row of globes sits behind it.
   let timeHeight = $state(0);
   $effect(() => {
-    shared.insetBottom = timeHeight + HUD_PADDING + 8;
+    shared.insetBottom = (timeHeight + HUD_PADDING + 8) * ui;
   });
 
   // A short message over the globe: import results and errors.
@@ -395,9 +421,10 @@
           class="cell-label"
           class:selected={shared.selected.includes(c.id)}
           class:focus={c.id === shared.focus}
-          style:left="{c.x + c.width / 2}px"
-          style:max-width="{c.width - 8}px"
-          style:top="{c.y + c.height / 2 - (FILL * Math.min(c.width, c.height)) / 2 - 12}px"
+          style:zoom={kiosk ? ui : null}
+          style:left="{(c.x + c.width / 2) / ui}px"
+          style:max-width="{(c.width - 8) / ui}px"
+          style:top="{(c.y + c.height / 2 - (FILL * Math.min(c.width, c.height)) / 2 - 12) / ui}px"
         >
           <button
             class="name"
@@ -432,7 +459,7 @@
     {/each}
   </div>
 
-  <div class="hud" class:pane-open={paneOpen && wide} class:tree-open={treeOpen}>
+  <div class="hud" class:pane-open={paneOpen && wide} class:tree-open={treeOpen} style:zoom={kiosk ? ui : null} style:--zoom={kiosk ? ui : null}>
     <MetricPane
       dataset={dataset}
       selected={metric.id}
@@ -513,6 +540,10 @@
         <label class="setting switch">
           Trackball rotation
           <input type="checkbox" role="switch" bind:checked={shared.trackball} />
+        </label>
+        <label class="setting switch">
+          <span>Large interface <small>for touch-screen kiosks</small></span>
+          <input type="checkbox" role="switch" checked={kiosk} onchange={(e) => setKiosk(e.currentTarget.checked)} />
         </label>
         <label class="setting">
           Stippling
@@ -649,7 +680,7 @@
     </section>
   </div>
   {#if gif}
-    <div class="cover" data-no-shot>
+    <div class="cover" data-no-shot style:zoom={kiosk ? ui : null}>
       <div class="panel making" role="status">
         Making the GIF… {gif.total ? `${gif.done} / ${gif.total}` : ''}
         <button class="reset" onclick={() => gif?.abort.abort()}>Cancel</button>

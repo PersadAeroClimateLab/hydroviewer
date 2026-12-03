@@ -140,7 +140,7 @@
     top: calc(100% + 10px);
     right: -8px;
     width: 280px;
-    max-height: calc(100dvh - 80px); /* scrolls on short screens */
+    max-height: calc(100dvh / var(--zoom, 1) - 80px); /* scrolls on short screens; --zoom: the large interface's (App.svelte), whose CSS zoom zooms dvh too */
     overflow-y: auto;
     padding: 4px;
     background: color-mix(in srgb, var(--bg) 92%, transparent);
