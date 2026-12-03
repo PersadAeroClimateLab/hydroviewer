@@ -1,7 +1,8 @@
 // Svelte action: drag an element by an offset from where the layout puts it (the caller applies the offset
 // as `translate`, owns it and may store it). Pointer (mouse, pen, touch) or arrow keys when focused (Shift for
 // bigger steps); the element stays inside its parent, also when the window resizes. Moving only changes a
-// transform, so nothing is laid out or redrawn underneath.
+// transform, so nothing is laid out or redrawn underneath. The offset is in the element's own pixels, which a CSS
+// `zoom` (the page's large interface) makes larger than the screen's the pointer and boxes are measured in.
 export interface Offset {
   x: number;
   y: number;
@@ -21,11 +22,12 @@ export function draggable(node: HTMLElement, options: Options) {
   const clamp = (want: Offset): Offset => {
     const box = node.getBoundingClientRect();
     const area = node.parentElement!.getBoundingClientRect();
-    const [left, top] = [box.left - at.x, box.top - at.y]; // where the layout puts it, without the offset
+    const zoom = node.currentCSSZoom ?? 1;
+    const [left, top] = [box.left - at.x * zoom, box.top - at.y * zoom]; // where the layout puts it, without the offset
     const within = (v: number, lo: number, hi: number) => Math.round(Math.min(Math.max(v, lo), Math.max(lo, hi)));
     return {
-      x: within(want.x, area.left + MARGIN - left, area.right - MARGIN - box.width - left),
-      y: within(want.y, area.top + MARGIN - top, area.bottom - MARGIN - box.height - top),
+      x: within(want.x, (area.left - left) / zoom + MARGIN, (area.right - box.width - left) / zoom - MARGIN),
+      y: within(want.y, (area.top - top) / zoom + MARGIN, (area.bottom - box.height - top) / zoom - MARGIN),
     };
   };
 
@@ -40,7 +42,8 @@ export function draggable(node: HTMLElement, options: Options) {
   };
   const drag = (e: PointerEvent) => {
     if (start?.id !== e.pointerId) return;
-    move(clamp({ x: start.at.x + e.clientX - start.x, y: start.at.y + e.clientY - start.y }));
+    const zoom = node.currentCSSZoom ?? 1;
+    move(clamp({ x: start.at.x + (e.clientX - start.x) / zoom, y: start.at.y + (e.clientY - start.y) / zoom }));
   };
   const up = (e: PointerEvent) => {
     if (start?.id !== e.pointerId) return;

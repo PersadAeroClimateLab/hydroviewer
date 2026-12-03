@@ -175,8 +175,8 @@
     z-index: 10;
     min-width: 100%;
     width: max-content;
-    max-width: min(280px, calc(100vw - 32px));
-    max-height: min(60vh, 320px);
+    max-width: min(280px, calc(100vw / var(--zoom, 1) - 32px)); /* --zoom: see SettingsMenu */
+    max-height: min(calc(60vh / var(--zoom, 1)), 320px);
     overflow-y: auto;
     padding: 4px;
     background: color-mix(in srgb, var(--bg) 96%, transparent);

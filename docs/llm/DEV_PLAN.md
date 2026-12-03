@@ -321,6 +321,16 @@ Done since, all merged into `main` (open points noted per phase):
     without a detached globe are unchanged byte for byte (tested). Each globe got its own lookup tables; nothing else
     in the renderer changed. Known: the legend grows by a bar and the stippling text per detached globe, so with
     several it covers more of the lower-left globe.
+15. **Large interface for touch-screen kiosks** (2026-12-03, branch `kiosk-scale`): a gear-menu switch draws the
+    panels, menus and globe labels 1.6 times as large (`KIOSK_ZOOM` in `App.svelte`) for 5 ft and larger touch screens,
+    leaving the desktop and phone layouts as they were. Decided: CSS `zoom` on the HUD (standard since Chrome 128,
+    Firefox 126), not the globes' canvas, which keeps its full resolution; not a rewrite of every size into a scale
+    variable. Zoom makes boxes and the pointer screen pixels but layout and SVG coordinates the zoomed element's own,
+    so the four places that mix them divide by `currentCSSZoom` (timeline, legend drag, data tree links, color wheel)
+    and the insets multiply by it; viewport units, zoomed too, are divided by a `--zoom` variable
+    set on the HUD (the gear menu's height cap, else it never scrolled). A device setting in localStorage, not in saved views or links. Known: the
+    breakpoints stay on the screen's width (meant for screens over 1344 px), and the PNG's and GIF's heading line
+    stays desktop-sized.
 
 Next (candidates, not chosen yet):
 

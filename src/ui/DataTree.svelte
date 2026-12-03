@@ -51,9 +51,10 @@
   const measure = () => {
     if (!columnsEl) return;
     const origin = columnsEl.getBoundingClientRect();
+    const zoom = columnsEl.currentCSSZoom ?? 1; // the large interface's: boxes are on screen, the curves in the pane's pixels
     const find = (column: number | string, id: string) => columnsEl!.querySelector(`[data-column="${column}"][data-id="${CSS.escape(id)}"]`);
     const modelBoxes = [...columnsEl.querySelectorAll('[data-column="1"]')].map((e) => e.getBoundingClientRect());
-    const band = (modelsEl?.querySelector('ul')?.getBoundingClientRect().top ?? origin.top) - 3 - origin.top;
+    const band = ((modelsEl?.querySelector('ul')?.getBoundingClientRect().top ?? origin.top) - origin.top) / zoom - 3;
     // The dataset to the scenario the columns show (hovered or picked), then the tree's links.
     const scenario = st.hover.scenario ?? st.selection.scenario;
     const pairs = [
@@ -63,7 +64,12 @@
     curves = pairs.flatMap((link) => {
       const [a, b] = [link.from, link.to].map((e) => e?.getBoundingClientRect());
       if (!a || !b || !a.width || !b.width) return [];
-      const [x1, y1, x2, y2] = [a.right + 4 - origin.left, a.top + a.height / 2 - origin.top, b.left - 4 - origin.left, b.top + b.height / 2 - origin.top];
+      const [x1, y1, x2, y2] = [
+        (a.right - origin.left) / zoom + 4,
+        (a.top + a.height / 2 - origin.top) / zoom,
+        (b.left - origin.left) / zoom - 4,
+        (b.top + b.height / 2 - origin.top) / zoom,
+      ];
       // A link that would cross other models' names (several sub-columns) runs along the band above the first row
       // instead, rising in the gap after its source and dropping in the gap before its target.
       const crosses = modelBoxes.some((m) => m.left > a.right + 1 && m.right < b.left - 1);
@@ -292,7 +298,7 @@
   .tree {
     grid-area: tree;
     position: relative;
-    max-height: 45vh;
+    max-height: calc(45vh / var(--zoom, 1)); /* --zoom: see SettingsMenu */
     overflow: auto;
     padding: 10px 14px 12px;
   }

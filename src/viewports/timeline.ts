@@ -146,7 +146,13 @@ export const timeline = (
     };
     show(shown, focused(initial).node, initial.metric);
 
-    const fromPointer = (e: PointerEvent) => svg && set(svg.scale('x').invert(e.clientX - el.getBoundingClientRect().left));
+    // The pointer in the chart's own pixels: the page's large interface zooms it (CSS `zoom`), the pointer's are the screen's.
+    const local = (e: PointerEvent) => {
+      const box = el.getBoundingClientRect();
+      const zoom = el.currentCSSZoom ?? 1;
+      return [(e.clientX - box.left) / zoom, (e.clientY - box.top) / zoom];
+    };
+    const fromPointer = (e: PointerEvent) => svg && set(svg.scale('x').invert(local(e)[0]));
     let dragging = false;
     const listening = new AbortController();
     const { signal } = listening;
@@ -160,12 +166,12 @@ export const timeline = (
     const hover = (e: PointerEvent) => {
       let next: typeof hovered;
       if (svg && plume.length) {
-        const box = el.getBoundingClientRect();
+        const [px, py] = local(e);
         const [x, y] = [svg.scale('x'), svg.scale('y')];
-        const at = xs.indexOf(Math.round(x.invert(e.clientX - box.left)));
+        const at = xs.indexOf(Math.round(x.invert(px)));
         let best = NEAR;
         for (const l of at < 0 ? [] : plume) {
-          const d = Math.abs(y.apply(l.y[at]) - (e.clientY - box.top));
+          const d = Math.abs(y.apply(l.y[at]) - py);
           if (d < best) [best, next] = [d, { key: l.key, at }];
         }
       }

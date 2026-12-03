@@ -141,6 +141,12 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   the top row for the top of the gear menu (`actions` on `SettingsMenu`), leaving Spin, the colormap and the gear;
   the closed metric pane's chip shrinks (the metric's name elided), so 320 px phones keep the gear and the
   timeline's ▶.
+- **Large interface** (a gear-menu switch, 2026-12-03, `DEV_PLAN.md` phase 15): for touch-screen kiosks, the HUD,
+  the globe labels and the GIF cover are drawn `KIOSK_ZOOM` (1.6) times larger with CSS `zoom`, the globes' canvas not.
+  Kept in localStorage (`hydroviewer.kiosk`), not in views or links; turning it on or off resets the legend's position.
+  Under `zoom` boxes and pointer coordinates are the screen's, layout and SVG ones the element's own: code that mixes
+  them divides by `currentCSSZoom` (timeline, `draggable.ts`, the tree's links, `ColorPicker`), insets multiply by `ui`, and
+  viewport units (zoomed too) are divided by `--zoom`, set on the HUD (`calc(100dvh / var(--zoom, 1) - 80px)`).
 - **Copy link** (top right, left of the camera): copies a link to the view (Saved views below) and says so in a
   notice (naming any imported colormap in use, which others must import themselves).
 - **Camera** (top right, left of Turn north up and the Spin switch; a menu, `src/ui/CameraMenu.svelte`): **Picture (PNG)** saves a PNG (`hydroviewer-<metric>-<year>.png`, 2× pixels) of the

@@ -69,7 +69,8 @@
   });
   const pick = (e: PointerEvent) => {
     const box = canvas!.getBoundingClientRect();
-    const [dx, dy] = [e.clientX - box.left - SIZE / 2, e.clientY - box.top - SIZE / 2];
+    const zoom = canvas!.currentCSSZoom ?? 1; // the large interface's: the box is on screen, SIZE the canvas's own
+    const [dx, dy] = [(e.clientX - box.left) / zoom - SIZE / 2, (e.clientY - box.top) / zoom - SIZE / 2];
     set([((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360, Math.min(1, Math.hypot(dx, dy) / (SIZE / 2)), hsv[2]]);
   };
   const marker = $derived([

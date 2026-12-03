@@ -46,7 +46,7 @@
 <style>
   dialog {
     pointer-events: auto; /* it sits in the HUD, which passes the pointer through */
-    width: min(460px, calc(100vw - 32px));
+    width: min(460px, calc(100vw / var(--zoom, 1) - 32px)); /* --zoom: see SettingsMenu */
     box-sizing: border-box;
     padding: 16px 20px;
     color: var(--fg);
