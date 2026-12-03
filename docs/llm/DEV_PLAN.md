@@ -330,7 +330,8 @@ Done since, all merged into `main` (open points noted per phase):
     and the insets multiply by it; viewport units, zoomed too, are divided by a `--zoom` variable
     set on the HUD (the gear menu's height cap, else it never scrolled). A device setting in localStorage, not in saved views or links. Known: the
     breakpoints stay on the screen's width (meant for screens over 1344 px), and the PNG's and GIF's heading line
-    stays desktop-sized.
+    stays desktop-sized. Then (branch `ui-scale-slider`) a slider instead of the switch: Interface size ×1 to ×2 in
+    steps of 0.1, applied on release, since the menu holding it zooms too and the thumb would move under the pointer.
 16. **Orientation symbol** (2026-12-03, branch `orientation-gnomon`): a small wireframe globe at the bottom right,
     above the timeline (`src/ui/Gnomon.svelte`): equator and prime meridian (far halves faint), an N arrow out of the
     north pole (faint while the pole is on the far side), a cross at the point facing the viewer and its latitude

@@ -141,9 +141,11 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   the top row for the top of the gear menu (`actions` on `SettingsMenu`), leaving Spin, the colormap and the gear;
   the closed metric pane's chip shrinks (the metric's name elided), so 320 px phones keep the gear and the
   timeline's ▶.
-- **Large interface** (a gear-menu switch, 2026-12-03, `DEV_PLAN.md` phase 15): for touch-screen kiosks, the HUD,
-  the globe labels and the GIF cover are drawn `KIOSK_ZOOM` (1.6) times larger with CSS `zoom`, the globes' canvas not.
-  Kept in localStorage (`hydroviewer.kiosk`), not in views or links; turning it on or off resets the legend's position.
+- **Interface size** (a gear-menu slider, ×1 to ×2 in steps of 0.1, `DEV_PLAN.md` phase 15; a switch to ×1.6 until
+  2026-12-03): for touch-screen kiosks, the HUD, the globe labels and the GIF cover are drawn `ui` times larger with
+  CSS `zoom`, the globes' canvas not. Applied when the slider is released (the menu holding it grows with it; arrow
+  keys apply each step), the value shown meanwhile. Kept in localStorage (`hydroviewer.uiScale`), not in views or
+  links; a change resets the legend's position.
   Under `zoom` boxes and pointer coordinates are the screen's, layout and SVG ones the element's own: code that mixes
   them divides by `currentCSSZoom` (timeline, `draggable.ts`, the tree's links, `ColorPicker`), insets multiply by `ui`, and
   viewport units (zoomed too) are divided by `--zoom`, set on the HUD (`calc(100dvh / var(--zoom, 1) - 80px)`).

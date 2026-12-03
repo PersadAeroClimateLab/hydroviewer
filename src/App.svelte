@@ -141,25 +141,31 @@
   compact.addEventListener('change', () => (roomy = !compact.matches));
   let paneOpen = $state(!narrow.matches);
 
-  // Large interface, for touch-screen kiosks (5 ft wide and more): the panels, menus and globe labels are drawn
-  // KIOSK_ZOOM times larger with CSS `zoom`; the globes' canvas is not zoomed, so it keeps its full resolution. A
-  // setting of the device, kept in this browser, not in saved views or links. The breakpoints (`narrow`, `compact`,
-  // the CSS media queries) stay on the screen's width, so it is meant for screens over 1344 px (840 × 1.6).
-  const KIOSK_ZOOM = 1.6;
-  const KIOSK_KEY = 'hydroviewer.kiosk';
-  let kiosk = $state((() => {
+  // Interface size, up to twice as large for touch-screen kiosks (5 ft wide and more): the panels, menus and globe
+  // labels are drawn `ui` times larger with CSS `zoom`; the globes' canvas is not zoomed, so it keeps its full
+  // resolution. A setting of the device, kept in this browser, not in saved views or links. The breakpoints (`narrow`,
+  // `compact`, the CSS media queries) stay on the screen's width, so a size above 1 is meant for screens wider than
+  // 840 px times it.
+  const UI_SCALE = { min: 1, max: 2, step: 0.1 };
+  const UI_KEY = 'hydroviewer.uiScale';
+  let ui = $state((() => {
     try {
-      return localStorage.getItem(KIOSK_KEY) === '1';
+      const v = Number(localStorage.getItem(UI_KEY));
+      return v >= UI_SCALE.min && v <= UI_SCALE.max ? v : UI_SCALE.min;
     } catch {
-      return false;
+      return UI_SCALE.min;
     }
   })());
-  const ui = $derived(kiosk ? KIOSK_ZOOM : 1);
-  const setKiosk = (on: boolean) => {
-    kiosk = on;
+  // The slider's value while it is dragged: applied on release, since the menu holding it grows with it and the
+  // thumb would move under the pointer (arrow keys apply each step).
+  let uiPending = $state<number>();
+  const setUi = (v: number) => {
+    uiPending = undefined;
+    if (v === ui) return;
+    ui = v;
     resetLegend(); // its offset is in the panel's own (zoomed) pixels
     try {
-      localStorage.setItem(KIOSK_KEY, on ? '1' : '0');
+      localStorage.setItem(UI_KEY, String(v));
     } catch {
       // Storage unavailable: the setting lasts for this visit.
     }
@@ -424,7 +430,7 @@
           class="cell-label"
           class:selected={shared.selected.includes(c.id)}
           class:focus={c.id === shared.focus}
-          style:zoom={kiosk ? ui : null}
+          style:zoom={ui !== 1 ? ui : null}
           style:left="{(c.x + c.width / 2) / ui}px"
           style:max-width="{(c.width - 8) / ui}px"
           style:top="{(c.y + c.height / 2 - (FILL * Math.min(c.width, c.height)) / 2 - 12) / ui}px"
@@ -462,7 +468,7 @@
     {/each}
   </div>
 
-  <div class="hud" class:pane-open={paneOpen && wide} class:tree-open={treeOpen} style:zoom={kiosk ? ui : null} style:--zoom={kiosk ? ui : null}>
+  <div class="hud" class:pane-open={paneOpen && wide} class:tree-open={treeOpen} style:zoom={ui !== 1 ? ui : null} style:--zoom={ui !== 1 ? ui : null}>
     <MetricPane
       dataset={dataset}
       selected={metric.id}
@@ -544,9 +550,17 @@
           Trackball rotation
           <input type="checkbox" role="switch" bind:checked={shared.trackball} />
         </label>
-        <label class="setting switch">
-          <span>Large interface <small>for touch-screen kiosks</small></span>
-          <input type="checkbox" role="switch" checked={kiosk} onchange={(e) => setKiosk(e.currentTarget.checked)} />
+        <label class="setting">
+          <span>Interface size <small>×{(uiPending ?? ui).toFixed(1)}</small></span>
+          <input
+            type="range"
+            min={UI_SCALE.min}
+            max={UI_SCALE.max}
+            step={UI_SCALE.step}
+            value={ui}
+            oninput={(e) => (uiPending = Number(e.currentTarget.value))}
+            onchange={(e) => setUi(Number(e.currentTarget.value))}
+          />
         </label>
         <label class="setting">
           Stippling
@@ -688,7 +702,7 @@
     </section>
   </div>
   {#if gif}
-    <div class="cover" data-no-shot style:zoom={kiosk ? ui : null}>
+    <div class="cover" data-no-shot style:zoom={ui !== 1 ? ui : null}>
       <div class="panel making" role="status">
         Making the GIF… {gif.total ? `${gif.done} / ${gif.total}` : ''}
         <button class="reset" onclick={() => gif?.abort.abort()}>Cancel</button>
