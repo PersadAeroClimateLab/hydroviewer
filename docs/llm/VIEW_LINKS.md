@@ -95,7 +95,7 @@ names: the catalog can grow. Imported colormaps travel by name only. On top of t
 - Built-in colormaps by their place in an append-only list; booleans 0/1; fields by position; rounding as measured.
 - **Imported colormaps are never in a link**, an accepted limitation: a link carries only the map's id
   (`import:<name>`). Where the opener has imported a map of that name it is used; otherwise the map falls back to
-  viridis (column colors to "Same as map") with the notice `Colormap "…" is not imported.` Saved files still
+  the default colormap (`defaultColormap`: viridis until 2026-12-03, now 213b; column colors to "Same as map") with the notice `Colormap "…" is not imported.` Saved files still
   carry imported maps whole.
 - Links are 32 characters for the default view and about 360 for six globes with everything moved, plus the page's
   address: within every limit found, including comfortable QR codes (about 800).

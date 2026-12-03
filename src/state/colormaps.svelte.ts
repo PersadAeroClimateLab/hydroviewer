@@ -17,6 +17,10 @@ const builtIn = Object.entries(files)
   })
   .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 
+// The map a page starts with, and what stands in for an imported map that is removed or missing (a view or link that
+// names one). Links do not depend on it: their default is COLORMAPS[0] (src/state/link.ts).
+export const defaultColormap = builtIn.find((c) => c.id === 'cool/213b') ?? builtIn[0];
+
 // Imported colormaps are kept in this browser only.
 const KEY = 'hydroviewer.colormaps';
 const load = (): Colormap[] => {

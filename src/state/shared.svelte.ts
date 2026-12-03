@@ -1,5 +1,5 @@
 import type { Colormap } from '../viewports/colormaps';
-import { colormaps } from './colormaps.svelte';
+import { defaultColormap } from './colormaps.svelte';
 import type { Globe } from './globes';
 
 // State shared by every viewport. Kept to plain values: typed arrays must stay out of deep reactive state.
@@ -48,7 +48,7 @@ export const shared = $state<{
   ranges: Record<string, [number, number]>;
   columnRanges: Record<string, [number, number]>;
 }>({
-  colormap: colormaps.builtIn[0],
+  colormap: defaultColormap,
   reverse: false,
   background: null,
   metric: 'pr',
