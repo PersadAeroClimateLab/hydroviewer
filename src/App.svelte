@@ -17,6 +17,7 @@
   import ColorPicker from './ui/ColorPicker.svelte';
   import ColormapPicker from './ui/ColormapPicker.svelte';
   import ColorScale from './ui/ColorScale.svelte';
+  import Gnomon from './ui/Gnomon.svelte';
   import SettingsMenu from './ui/SettingsMenu.svelte';
   import ViewportHost from './ui/ViewportHost.svelte';
   import { download, fieldPng } from './viewports/exportPng';
@@ -96,7 +97,9 @@
   let cells = $state<Cell[]>([]);
   const pickGlobe = (id: number, additive: boolean) => Object.assign(shared, pick(shared, id, additive));
   // color: the metric; stippling and columns: a statistic
-  const globe = globeStage((node) => datasets.get(node)?.metrics, pickGlobe, (c) => (cells = c));
+  // The globes' orientation, for the orientation symbol (src/ui/Gnomon.svelte); four numbers, replaced each turn.
+  let orientation = $state.raw<[number, number, number, number]>([0, 0, 0, 1]);
+  const globe = globeStage((node) => datasets.get(node)?.metrics, pickGlobe, (c) => (cells = c), (q) => (orientation = q));
   const metric = $derived(dataset.metrics.find((m) => m.id === shared.metric) ?? dataset.metrics[0]);
   const statistic = (id: string) => metric.statistics.find((s) => s.id === id);
   const stipple = $derived(statistic(edit.stipple));
@@ -324,7 +327,7 @@
     shooting = true; // also drops the selection's highlight from the picture (class:shooting)
     await tick();
     try {
-      const keep = [...main.querySelectorAll('.cell, .legend, .time')];
+      const keep = [...main.querySelectorAll('.cell, .legend, .time, .gnomon')];
       const blob = await screenshot(main, keep, `Hydroviewer · ${metric.name}, ${metric.units}`);
       download(blob, `hydroviewer-${metric.id}-${focus.year}.png`);
     } catch (e) {
@@ -667,6 +670,11 @@
       {/each}
     </section>
 
+    <!-- Not in the GIF: its overlay is drawn once, so the symbol would stand still while the globes turn. -->
+    <div class="orientation" style:visibility={gif ? 'hidden' : null}>
+      <Gnomon q={orientation} onLevel={shared.trackball ? northUp : undefined} />
+    </div>
+
     <About mock={catalog.mock ?? false} bind:this={about} />
 
     {#if notice}
@@ -795,7 +803,7 @@
     grid-template:
       'pane chip tools' auto
       '. notice .' 1fr
-      'legend legend .' auto
+      'legend legend gnomon' auto
       'time time time' auto / auto 1fr auto;
     pointer-events: none;
   }
@@ -803,7 +811,7 @@
     grid-template:
       'pane chip tools' auto
       'pane notice .' 1fr
-      'pane legend .' auto
+      'pane legend gnomon' auto
       'pane time time' auto / auto 1fr auto;
   }
   /* The open data tree takes a row under the top one, right of the metric pane. */
@@ -812,7 +820,7 @@
       'pane chip tools' auto
       'tree tree tree' auto
       '. notice .' 1fr
-      'legend legend .' auto
+      'legend legend gnomon' auto
       'time time time' auto / auto 1fr auto;
   }
   .hud.pane-open.tree-open {
@@ -820,7 +828,7 @@
       'pane chip tools' auto
       'pane tree tree' auto
       'pane notice .' 1fr
-      'pane legend .' auto
+      'pane legend gnomon' auto
       'pane time time' auto / auto 1fr auto;
   }
   /* A checkbox drawn as a switch: a track with a knob that slides right when on. */
@@ -917,6 +925,13 @@
     justify-self: start;
     align-self: end;
     font-size: 12px;
+  }
+  /* The orientation symbol, bottom right above the timeline. */
+  .orientation {
+    grid-area: gnomon;
+    justify-self: end;
+    align-self: end;
+    display: flex;
   }
   .extra {
     margin-top: 6px;
@@ -1085,7 +1100,7 @@
         'pane tools' auto
         'chip chip' auto
         'notice notice' 1fr
-        'legend .' auto
+        'legend gnomon' auto
         'time time' auto / minmax(0, 1fr) auto;
     }
     .track {

@@ -29,7 +29,9 @@ const LEVEL = 500; // ms to turn north up (the `northup` event)
 // Shift, Ctrl or Cmd). The cells are a grid fitted to their number (`layout()` in grid.ts) in the area the panels
 // leave: right of `insetLeft` (the metric pane), below `insetTop` (the tree's chip or open pane), above `insetBottom`
 // (the timeline). When the area or the number of globes changes they ease to their new places; `onCells` reports
-// them as they move, for labels drawn over the stage. `metrics(node)` gives a
+// them as they move, for labels drawn over the stage; `onTurn` reports the globes' orientation (a quaternion taking
+// the globe's coordinates, `toXyz()`, to the view's: x right, y up, z toward the viewer) whenever a frame drawn turned
+// it, for the orientation symbol. `metrics(node)` gives a
 // loaded node's metrics. Draws only while something changes: a frame per input event, frames while a flick or a zoom
 // damps out, and every frame while the globes spin on their own (`spin`: eastward, paused while grabbed, after a
 // flick has coasted out).
@@ -37,6 +39,7 @@ export const globeStage = (
   metrics: (node: string) => Metric[] | undefined,
   onPick: (id: number, additive: boolean) => void,
   onCells: (cells: Cell[]) => void,
+  onTurn: (q: [number, number, number, number]) => void,
 ): Viewport => ({
   mount(el, initial) {
     const renderer = new WebGLRenderer({ alpha: true, antialias: true });
@@ -168,7 +171,9 @@ export const globeStage = (
       last = now;
       render();
     };
+    const told = new Quaternion(0, 0, 0, 0); // the orientation last reported (none yet)
     const render = () => {
+      if (!told.equals(orientation.quaternion)) onTurn(told.copy(orientation.quaternion).toArray() as [number, number, number, number]);
       kit.uniforms.light.value.copy(LIGHT).applyQuaternion(orientation.quaternion.clone().invert()); // fixed to the view
       renderer.setScissorTest(false);
       renderer.clear(); // also where a cell was before the layout changed

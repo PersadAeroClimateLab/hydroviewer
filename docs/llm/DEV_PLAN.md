@@ -331,6 +331,12 @@ Done since, all merged into `main` (open points noted per phase):
     set on the HUD (the gear menu's height cap, else it never scrolled). A device setting in localStorage, not in saved views or links. Known: the
     breakpoints stay on the screen's width (meant for screens over 1344 px), and the PNG's and GIF's heading line
     stays desktop-sized.
+16. **Orientation symbol** (2026-12-03, branch `orientation-gnomon`): a small wireframe globe at the bottom right,
+    above the timeline (`src/ui/Gnomon.svelte`): equator and prime meridian (far halves faint), an N arrow out of the
+    north pole (faint while the pole is on the far side), a cross at the point facing the viewer and its latitude
+    and longitude. One for all globes (they share one orientation), fed by the stage's `onTurn` (the quaternion,
+    only when a drawn frame turned it). Decided: a click turns north up (with the trackball); in the camera's PNG,
+    not in the GIF (its overlay is drawn once, so the symbol would stand still; hidden while the GIF is made).
 
 Next (candidates, not chosen yet):
 
