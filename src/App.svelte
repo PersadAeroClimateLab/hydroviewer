@@ -4,7 +4,7 @@
   import { nodeKey, openNode, type Catalog } from './data/catalog';
   import type { Dataset } from './data/cmip6';
   import { createTree } from './data/tree';
-  import { addImported, colormaps, findColormap, importColormaps, removeColormap } from './state/colormaps.svelte';
+  import { addImported, colormaps, defaultColormap, findColormap, importColormaps, removeColormap } from './state/colormaps.svelte';
   import { add, copyLook, focused, MAX_GLOBES, pick, remove, timed, type Globe, type Look } from './state/globes';
   import { COLUMN_MULTIPLIER, COLUMN_SCALE, DEFAULTS, STIPPLE_SIZE, shared } from './state/shared.svelte';
   import { decodeLink, encodeLink } from './state/link';
@@ -288,7 +288,7 @@
   const removeMap = (id: string) => {
     removeColormap(id);
     for (const l of looks()) {
-      if (l.colormap.id === id) l.colormap = colormaps.builtIn[0];
+      if (l.colormap.id === id) l.colormap = defaultColormap;
       if (l.columnColormap?.id === id) l.columnColormap = null;
     }
   };

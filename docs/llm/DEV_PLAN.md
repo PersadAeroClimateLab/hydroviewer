@@ -278,8 +278,8 @@ Done since, all merged into `main` (open points noted per phase):
     catalog positions save 20–30% but break on a rebuild (rejected). Chromium carries 2,000,000-character fragments;
     chat, mail, Firefox and Safari untested (test links generated). Decided 2026-11-30: data stays named; indices only for
     what Hydroviewer defines (built-in colormaps by place in an append-only list, booleans, fields by position);
-    rounding; imported colormaps never in a link (only their id; without that map the opener gets viridis and a
-    notice). The versioned link schema is `src/state/link.ts` (`encodeLink()`, `decodeLink()`), specified with its
+    rounding; imported colormaps never in a link (only their id; without that map the opener gets the default
+    colormap, 213b since 2026-12-03, and a notice). The versioned link schema is `src/state/link.ts` (`encodeLink()`, `decodeLink()`), specified with its
     versioning rules and where indices are used in `docs/llm/VIEW_LINKS.md` ("Link schema"), frozen by
     `tests/link.test.ts`: 32 characters for the default view, about 360 for six globes with everything moved. Stage 3 (built 2026-11-30, branch `view-links`): a "Copy
     link" button left of the camera (decided: a button, no live address-bar sync) copies the page's address without

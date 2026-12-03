@@ -216,6 +216,9 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   (`src/state/colormaps.svelte.ts`). `bakeLut()` in `src/viewports/colormaps.ts` blends the points in Lab or RGB
   into one 1024-entry table that the globe shader, color bars and PNG all sample. Opacity is ignored.
 
+The page starts on the colormap 213b (`defaultColormap` in `src/state/colormaps.svelte.ts`, viridis until 2026-12-03;
+links are unaffected, their colormap default being the frozen `COLORMAPS[0]`, viridis).
+
 Shared state (the look fields being the shared look) is `{ colormap, reverse, background, metric, insetLeft, insetTop, insetBottom, spin, trackball, globes, focus, selected, stipple, columnScale, columnMultiplier, columnColormap, stippleSize, thresholds, ranges, columnRanges }` (`src/state/shared.svelte.ts`; the colormap object itself, so viewports need no
 registry). Real data is in the same layout as the mock (the pipeline writes `catalog.json` and annual
 metrics from daily `pr`; model set decided 2026-11-19: 10 models in all four SSPs, at most 10
@@ -233,7 +236,7 @@ the view (`lon`, `lat`, `zoom`, read from and set on the stage's canvas through 
 ones whole. Names only, never the bucket or catalog positions. Not saved: panes open or closed, the legend's
 position. Links (stage 2): `src/state/link.ts` encodes a saved view as a fragment `#v1=<payload>` (data by name;
 built-in colormaps by place in the append-only `COLORMAPS`; imported maps by id only, so the opener falls back to
-viridis without them). Its schema and versioning rules are in `docs/llm/VIEW_LINKS.md` ("Link schema"): a released
+the default colormap, 213b, without them). Its schema and versioning rules are in `docs/llm/VIEW_LINKS.md` ("Link schema"): a released
 version is frozen (pinned by `tests/link.test.ts`), a new field is appended, anything else is a new version whose
 decoders for older links stay. Stage 3: the **Copy link** button (left of the camera) copies this page's address
 without its query (a link names no bucket, so `?data=` is dropped) and `#v1=…` (`copy()` in `src/contact.ts`, with its
