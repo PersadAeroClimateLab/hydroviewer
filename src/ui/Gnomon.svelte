@@ -2,15 +2,25 @@
   // The globes' orientation as a small wireframe globe (all globes share one): its equator and prime meridian, the
   // halves on the far side faint, an arrow out of the north pole, a cross at the point facing the viewer and that
   // point's latitude and longitude under it. Drawn orthographically from the stage's orientation (`q`, globeStage's
-  // onTurn). A click turns the globes north up (`onLevel`, only with the trackball: otherwise north is always up).
+  // onTurn). It floats: dragged (or moved with the arrow keys while focused) by an offset the page keeps (`at`,
+  // `move`); a click without a drag, or Enter or Space, turns the globes north up (`onLevel`, only with the trackball:
+  // otherwise north is always up).
   import { Quaternion, Vector3 } from 'three';
   import { toXyz } from '../viewports/globe';
+  import { draggable, type Offset } from './draggable';
 
-  let { q, onLevel }: { q: [number, number, number, number]; onLevel?: () => void } = $props();
+  let {
+    q,
+    onLevel,
+    at,
+    move,
+    hidden = false,
+  }: { q: [number, number, number, number]; onLevel?: () => void; at: Offset; move: (at: Offset) => void; hidden?: boolean } = $props();
+  let press: [number, number] | undefined; // where the pointer went down, so a drag is not taken for a click
 
   const R = 26; // the sphere's radius in the SVG's units (viewBox ±48)
   const quat = $derived(new Quaternion(...q));
-  const at = (lon: number, lat: number) => new Vector3(...toXyz(lon, lat, 1)).applyQuaternion(quat);
+  const onSphere = (lon: number, lat: number) => new Vector3(...toXyz(lon, lat, 1)).applyQuaternion(quat);
   // A line through points on the sphere as two paths: the near side and the far side (by each segment's middle).
   const line = (points: Vector3[]) => {
     let [near, far] = ['', ''];
@@ -23,12 +33,12 @@
     return { near, far };
   };
   const steps = (from: number, to: number) => Array.from({ length: (to - from) / 5 + 1 }, (_, i) => from + i * 5);
-  const equator = $derived(line(steps(-180, 180).map((lon) => at(lon, 0))));
-  const meridian = $derived(line(steps(-90, 90).map((lat) => at(0, lat))));
+  const equator = $derived(line(steps(-180, 180).map((lon) => onSphere(lon, 0))));
+  const meridian = $derived(line(steps(-90, 90).map((lat) => onSphere(0, lat))));
 
   // The north arrow: the polar axis from the pole outward, foreshortened (a dot when the pole faces the viewer).
   const north = $derived.by(() => {
-    const n = at(0, 90);
+    const n = onSphere(0, 90);
     const [x, y] = [n.x * R, -n.y * R];
     const length = Math.hypot(n.x, n.y);
     const [dx, dy] = length > 1e-3 ? [n.x / length, -n.y / length] : [0, -1];
@@ -49,12 +59,23 @@
   const readout = $derived(`${degrees(centre[1], 'N', 'S')} ${degrees(centre[0], 'E', 'W')}`);
 </script>
 
-<button
+<div
   class="panel gnomon"
-  class:level={onLevel}
-  aria-label="Orientation: {readout} faces you{onLevel ? '. Turn north up' : ''}"
-  title={onLevel ? 'Orientation. Click: turn north up' : 'Orientation'}
-  onclick={() => onLevel?.()}
+  role="button"
+  tabindex="0"
+  aria-disabled={!onLevel}
+  aria-label="Orientation: {readout} faces you{onLevel ? '. Turn north up' : ''} (drag or use arrow keys to move)"
+  title={onLevel ? 'Orientation. Drag to move; click: turn north up' : 'Orientation. Drag to move'}
+  style:translate="{at.x}px {at.y}px"
+  style:visibility={hidden ? 'hidden' : null}
+  use:draggable={{ at, move }}
+  onpointerdown={(e) => (press = [e.clientX, e.clientY])}
+  onclick={(e) => press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 4 && onLevel?.()}
+  onkeydown={(e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    onLevel?.();
+  }}
 >
   <!-- Styled with attributes and currentColor, not the stylesheet: the camera's PNG (html-to-image) copies an <svg>
        whole, with only its own computed style, so the north arrow is a second <svg> for its color. -->
@@ -81,7 +102,7 @@
     </svg>
   </div>
   <span>{readout}</span>
-</button>
+</div>
 
 <style>
   .gnomon {
@@ -93,13 +114,12 @@
     font: inherit;
     font-size: 12px;
     color: var(--fg);
-    cursor: default;
+    cursor: grab;
+    user-select: none;
+    touch-action: none; /* a touch drag moves it, not the page */
     font-variant-numeric: tabular-nums;
   }
-  .gnomon.level {
-    cursor: pointer;
-  }
-  .gnomon.level:hover {
+  .gnomon:hover {
     background: color-mix(in srgb, var(--bg) 92%, transparent);
   }
   .gnomon:focus-visible {

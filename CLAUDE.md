@@ -149,9 +149,12 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   Under `zoom` boxes and pointer coordinates are the screen's, layout and SVG ones the element's own: code that mixes
   them divides by `currentCSSZoom` (timeline, `draggable.ts`, the tree's links, `ColorPicker`), insets multiply by `ui`, and
   viewport units (zoomed too) are divided by `--zoom`, set on the HUD (`calc(100dvh / var(--zoom, 1) - 80px)`).
-- **Orientation symbol** (bottom right above the timeline, grid area `gnomon`, `src/ui/Gnomon.svelte`, 2026-12-03):
-  a small wireframe globe turned like the globes (equator, prime meridian, N arrow, the facing point's lat/lon),
-  from the stage's `onTurn` (4th argument of `globeStage()`); a click turns north up (trackball on). In the PNG,
+- **Orientation symbol** (`src/ui/Gnomon.svelte`, 2026-12-03): a small wireframe globe turned like the globes
+  (equator, prime meridian, N arrow, the facing point's lat/lon), from the stage's `onTurn` (4th argument of
+  `globeStage()`). Floating: at first in the page's bottom right corner beside the timeline's foot, dragged (or moved
+  with arrow keys while focused) like the legend, its offset in localStorage (`hydroviewer.gnomon`; the gear menu's
+  Reset legend and orientation positions, and an interface size change, reset both); a click without a drag, or Enter
+  or Space, turns north up (trackball on). In the PNG,
   hidden while the GIF is made. Its SVG is styled with attributes and `currentColor`, not the stylesheet:
   html-to-image copies an `<svg>` whole (`cloneNode(true)`), so only the `<svg>` gets its computed style (the N arrow
   is a second `<svg>` for the accent color). The same holds for any SVG a picture should show.

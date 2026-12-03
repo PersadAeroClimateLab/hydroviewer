@@ -163,7 +163,7 @@
     uiPending = undefined;
     if (v === ui) return;
     ui = v;
-    resetLegend(); // its offset is in the panel's own (zoomed) pixels
+    resetPanels(); // their offsets are in the panels' own (zoomed) pixels
     try {
       localStorage.setItem(UI_KEY, String(v));
     } catch {
@@ -293,25 +293,33 @@
     }
   };
 
-  // The legend can be dragged anywhere over the globe; where it was left is kept in this browser.
-  const LEGEND_KEY = 'hydroviewer.legend';
-  let legendAt = $state<Offset>(
-    (() => {
-      try {
-        return JSON.parse(localStorage.getItem(LEGEND_KEY) ?? '') as Offset;
-      } catch {
-        return { x: 0, y: 0 };
-      }
-    })(),
-  );
-  $effect(() => {
+  // The legend and the orientation symbol can be dragged anywhere over the globes; where they were left is kept in
+  // this browser.
+  const storedOffset = (key: string): Offset => {
     try {
-      localStorage.setItem(LEGEND_KEY, JSON.stringify(legendAt));
+      return JSON.parse(localStorage.getItem(key) ?? '') as Offset;
+    } catch {
+      return { x: 0, y: 0 };
+    }
+  };
+  const storeOffset = (key: string, at: Offset) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(at));
     } catch {
       // Storage unavailable: the position lasts for this visit.
     }
-  });
+  };
+  const LEGEND_KEY = 'hydroviewer.legend';
+  const GNOMON_KEY = 'hydroviewer.gnomon';
+  let legendAt = $state(storedOffset(LEGEND_KEY));
+  let gnomonAt = $state(storedOffset(GNOMON_KEY));
+  $effect(() => storeOffset(LEGEND_KEY, legendAt));
+  $effect(() => storeOffset(GNOMON_KEY, gnomonAt));
   const resetLegend = () => (legendAt = { x: 0, y: 0 });
+  const resetPanels = () => {
+    resetLegend();
+    gnomonAt = { x: 0, y: 0 };
+  };
 
   // A look's map colormap as drawn: the globes reverse it the same way.
   const shown = (l: Look) => (l.reverse ? reversed(l.colormap) : l.colormap);
@@ -324,6 +332,28 @@
       ...shared.globes.flatMap((g) => (g.look ? [{ key: String(g.id), name: name([g]), look: g.look, globe: g }] : [])),
     ];
   });
+  // A look's stippling as one line for the screen, and in full for the PNG's notes. The wording comes from `globe`'s
+  // node ("of 10 models", "of 50 members").
+  const stippling = (look: Look, globe: Globe) => {
+    const m = (datasets.get(globe.node) ?? dataset).metrics.find((x) => x.id === metric.id) ?? metric;
+    const st = m.statistics.find((s) => s.id === look.stipple);
+    if (!st) return undefined;
+    const t = fmt(look.thresholds[`${m.id}/${st.id}`] ?? st.threshold, st.units);
+    const columns = shared.columnScale > 0;
+    return {
+      short: `${st.name} ≥ ${t}${columns ? ' · columns ∝ value' : ''}`,
+      full: `Stippling: ${st.name.toLowerCase()}, dots where ≥ ${t}${columns ? `; columns: height ∝ value, tallest at ≥ ${fmt(st.range[1], st.units)}` : ''}.`,
+    };
+  };
+  // Under each globe (an experiment): every globe shows its own look's color bar below it, instead of the panel.
+  let under = $state(false);
+  // The full stippling descriptions, written under the timeline in the PNG.
+  const notes = $derived(
+    rows.flatMap((r) => {
+      const s = stippling(r.look, r.globe);
+      return s ? [`${detached ? `${r.name}: ` : ''}${s.full}`] : [];
+    }),
+  );
   let about: ReturnType<typeof About>;
   // The camera: a picture of the globes with their labels, the legend and the timeline (src/ui/screenshot.ts).
   let main: HTMLElement;
@@ -333,8 +363,8 @@
     shooting = true; // also drops the selection's highlight from the picture (class:shooting)
     await tick();
     try {
-      const keep = [...main.querySelectorAll('.cell, .legend, .time, .gnomon')];
-      const blob = await screenshot(main, keep, `Hydroviewer · ${metric.name}, ${metric.units}`);
+      const keep = [...main.querySelectorAll('.cell, .cell-legend, .legend, .time, .gnomon')];
+      const blob = await screenshot(main, keep, `Hydroviewer · ${metric.name}, ${metric.units}`, notes);
       download(blob, `hydroviewer-${metric.id}-${focus.year}.png`);
     } catch (e) {
       say(`Could not save the picture: ${e instanceof Error ? e.message : e}`, true);
@@ -350,7 +380,7 @@
     shooting = true;
     await tick();
     try {
-      const keep = [...main.querySelectorAll('.cell, .legend, .time')];
+      const keep = [...main.querySelectorAll('.cell, .cell-legend, .legend, .time')];
       const blob = await rotationGif(
         main,
         keep,
@@ -391,6 +421,44 @@
     onchange={(v) => (moved[metric.id] = v)}
     onreset={moved[metric.id] ? () => delete moved[metric.id] : undefined}
   />
+{/snippet}
+
+<!-- A look's color bar, its stippling in one line (in full on hover and in the PNG's notes) and, while the columns
+     have a colormap of their own, their color bar. -->
+{#snippet legend(title: string, look: Look, globe: Globe, label: string)}
+  {@const s = stippling(look, globe)}
+  {@const own = look.columnColormap}
+  {@render scale(title, shown(look), look.ranges, label)}
+  {#if s}
+    <div class="extra line" title={s.full}><i class="dots" aria-hidden="true"></i>{s.short}</div>
+  {/if}
+  {#if s && shared.columnScale > 0 && own && own.id !== look.colormap.id}
+    <div class="extra">
+      {@render scale(`Column colors: ${metric.name.toLowerCase()}, ${metric.units}`, own, look.columnRanges, `Column ${label.toLowerCase()}`)}
+    </div>
+  {/if}
+{/snippet}
+
+<!-- Swaps the legend between one panel and a color bar under each globe. -->
+{#snippet spread()}
+  <button
+    data-no-shot
+    class="spread"
+    aria-pressed={under}
+    aria-label={under ? 'Legend in one panel' : 'Legend under each globe'}
+    title={under ? 'Legend in one panel' : 'Legend under each globe'}
+    onclick={() => (under = !under)}
+  >
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="currentColor">
+      {#if under}
+        <rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <rect x="4.5" y="6" width="7" height="1.5" /><rect x="4.5" y="9" width="7" height="1.5" />
+      {:else}
+        <circle cx="4" cy="5" r="2.5" /><circle cx="12" cy="5" r="2.5" />
+        <rect x="1" y="10" width="6" height="2" /><rect x="9" y="10" width="6" height="2" />
+      {/if}
+    </svg>
+  </button>
 {/snippet}
 
 <svelte:window onhashchange={linkChanged} />
@@ -466,6 +534,26 @@
         </div>
       {/if}
     {/each}
+    <!-- Each globe's own legend: its look's color bar, in the bottom right corner of its cell. -->
+    {#if under}
+      {#each cells as c (c.id)}
+        {@const g = shared.globes.find((x) => x.id === c.id)}
+        {#if g}
+          <section
+            class="panel cell-legend"
+            class:fine={ui > 1}
+            aria-label="Legend of globe {number(g)}"
+            style:zoom={ui !== 1 ? ui : null}
+            style:left="{(c.x + c.width - 4) / ui}px"
+            style:top="{(c.y + c.height - 4) / ui}px"
+            style:max-width="{(c.width - 8) / ui}px"
+          >
+            <div>{@render legend(`${metric.name}, ${metric.units}`, g.look ?? shared, g, `Globe ${number(g)} color range`)}</div>
+            {@render spread()}
+          </section>
+        {/if}
+      {/each}
+    {/if}
   </div>
 
   <div class="hud" class:pane-open={paneOpen && wide} class:tree-open={treeOpen} style:zoom={ui !== 1 ? ui : null} style:--zoom={ui !== 1 ? ui : null}>
@@ -629,7 +717,7 @@
             onchange={(c) => (edit.columnColormap = c)}
           />
         </div>
-        <button class="reset" onclick={resetLegend}>Reset legend position</button>
+        <button class="reset" onclick={resetPanels}>Reset legend and orientation positions</button>
         <div class="rule"></div>
         <div class="setting background">
           <span>Background Color</span>
@@ -649,45 +737,35 @@
     <!-- svelte-ignore a11y_no_noninteractive_tabindex: focusable so arrow keys can move it -->
     <section
       class="panel legend"
+      hidden={under}
       aria-label="Legend (drag or use arrow keys to move, double-click to reset)"
       tabindex="0"
       style:translate="{legendAt.x}px {legendAt.y}px"
       use:draggable={{ at: legendAt, move: (at) => (legendAt = at) }}
       ondblclick={(e) => !(e.target as Element).closest('input, button') && resetLegend()}
     >
-      <!-- One row per look; with a globe detached, the metric heads the panel and each row names its globes. -->
-      {#if detached}<div>{metric.name}, {metric.units}</div>{/if}
-      {#each rows as row (row.key)}
-        <!-- The stippling's wording comes from the row's first globe's node ("of 10 models", "of 50 members"). -->
-        {@const m = (datasets.get(row.globe.node) ?? dataset).metrics.find((x) => x.id === metric.id) ?? metric}
-        {@const st = m.statistics.find((s) => s.id === row.look.stipple)}
-        {@const t = st ? (row.look.thresholds[`${m.id}/${st.id}`] ?? st.threshold) : 0}
-        {@const own = row.look.columnColormap}
-        {@const label = detached ? `${row.name} color range` : 'Color range'}
-        <div class="look" class:rows={detached}>
-          {@render scale(detached ? row.name : `${metric.name}, ${metric.units}`, shown(row.look), row.look.ranges, label)}
-          {#if st}
-            <div class="extra">
-              <i class="dots" aria-hidden="true"></i>Stippling: {st.name.toLowerCase()}
-              <span>dots where ≥ {fmt(t, st.units)}</span>
-              {#if shared.columnScale > 0}
-                <span>columns: height ∝ value, tallest at ≥ {fmt(st.range[1], st.units)}</span>
-              {/if}
-            </div>
-          {/if}
-          {#if st && shared.columnScale > 0 && own && own.id !== row.look.colormap.id}
-            <div class="extra">
-              {@render scale(`Column colors: ${metric.name.toLowerCase()}, ${metric.units}`, own, row.look.columnRanges, `Column ${label.toLowerCase()}`)}
-            </div>
-          {/if}
-        </div>
-      {/each}
+      <!-- One row per look; with a globe detached, the metric heads the panel and each row names its globes. The
+           stippling's wording comes from the row's first globe's node. -->
+      <div>
+        {#if detached}<div>{metric.name}, {metric.units}</div>{/if}
+        {#each rows as row (row.key)}
+          <div class="look" class:rows={detached}>
+            {@render legend(detached ? row.name : `${metric.name}, ${metric.units}`, row.look, row.globe, detached ? `${row.name} color range` : 'Color range')}
+          </div>
+        {/each}
+      </div>
+      {@render spread()}
     </section>
 
-    <!-- Not in the GIF: its overlay is drawn once, so the symbol would stand still while the globes turn. -->
-    <div class="orientation" style:visibility={gif ? 'hidden' : null}>
-      <Gnomon q={orientation} onLevel={shared.trackball ? northUp : undefined} />
-    </div>
+    <!-- Floating, bottom right. Not in the GIF: its overlay is drawn once, so the symbol would stand still while the
+         globes turn. -->
+    <Gnomon
+      q={orientation}
+      onLevel={shared.trackball ? northUp : undefined}
+      at={gnomonAt}
+      move={(at) => (gnomonAt = at)}
+      hidden={Boolean(gif)}
+    />
 
     <About mock={catalog.mock ?? false} bind:this={about} />
 
@@ -817,7 +895,7 @@
     grid-template:
       'pane chip tools' auto
       '. notice .' 1fr
-      'legend legend gnomon' auto
+      'legend legend .' auto
       'time time time' auto / auto 1fr auto;
     pointer-events: none;
   }
@@ -825,7 +903,7 @@
     grid-template:
       'pane chip tools' auto
       'pane notice .' 1fr
-      'pane legend gnomon' auto
+      'pane legend .' auto
       'pane time time' auto / auto 1fr auto;
   }
   /* The open data tree takes a row under the top one, right of the metric pane. */
@@ -834,7 +912,7 @@
       'pane chip tools' auto
       'tree tree tree' auto
       '. notice .' 1fr
-      'legend legend gnomon' auto
+      'legend legend .' auto
       'time time time' auto / auto 1fr auto;
   }
   .hud.pane-open.tree-open {
@@ -842,7 +920,7 @@
       'pane chip tools' auto
       'pane tree tree' auto
       'pane notice .' 1fr
-      'pane legend gnomon' auto
+      'pane legend .' auto
       'pane time time' auto / auto 1fr auto;
   }
   /* A checkbox drawn as a switch: a track with a knob that slides right when on. */
@@ -940,16 +1018,57 @@
     align-self: end;
     font-size: 12px;
   }
-  /* The orientation symbol, bottom right above the timeline. */
-  .orientation {
-    grid-area: gnomon;
-    justify-self: end;
-    align-self: end;
-    display: flex;
+  /* The orientation symbol floats over the rest, at first in the bottom right corner (by the timeline's foot). */
+  .hud > :global(.gnomon) {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    z-index: 1;
   }
   .extra {
     margin-top: 6px;
     max-width: 220px;
+  }
+  .extra.line {
+    max-width: none;
+    white-space: nowrap;
+  }
+  .legend:not([hidden]),
+  .cell-legend {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .cell-legend {
+    position: absolute;
+    translate: -100% -100%;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  /* With the interface enlarged, the bars under the globes have text 40% of its enlarged size (asked for, 2026-12-03;
+     the panel keeps its size); the bar and its thumbs keep the enlarged size. */
+  .cell-legend.fine {
+    font-size: calc(12px * 0.4);
+  }
+  /* A shorter color bar under the globes: 98 px instead of the panel's 200 (ColorScale's width). */
+  .cell-legend :global(.scale) {
+    width: 98px;
+  }
+  .spread {
+    display: flex;
+    margin: -2px -6px 0 0;
+    padding: 3px;
+    font: inherit;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .spread:hover {
+    color: var(--fg);
+    background: color-mix(in srgb, var(--fg) 10%, transparent);
   }
   .stepper {
     display: flex;
@@ -973,10 +1092,6 @@
     border-radius: 6px;
     padding: 0 6px;
     cursor: pointer;
-  }
-  .extra span {
-    display: block;
-    color: var(--muted);
   }
   .dots {
     display: inline-block;
@@ -1114,7 +1229,7 @@
         'pane tools' auto
         'chip chip' auto
         'notice notice' 1fr
-        'legend gnomon' auto
+        'legend .' auto
         'time time' auto / minmax(0, 1fr) auto;
     }
     .track {
