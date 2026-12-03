@@ -332,12 +332,22 @@ Done since, all merged into `main` (open points noted per phase):
     breakpoints stay on the screen's width (meant for screens over 1344 px), and the PNG's and GIF's heading line
     stays desktop-sized. Then (branch `ui-scale-slider`) a slider instead of the switch: Interface size ×1 to ×2 in
     steps of 0.1, applied on release, since the menu holding it zooms too and the thumb would move under the pointer.
-16. **Orientation symbol** (2026-12-03, branch `orientation-gnomon`): a small wireframe globe at the bottom right,
-    above the timeline (`src/ui/Gnomon.svelte`): equator and prime meridian (far halves faint), an N arrow out of the
+16. **Orientation symbol** (2026-12-03, branch `orientation-gnomon`): a small wireframe globe at the bottom right
+    (`src/ui/Gnomon.svelte`; above the timeline at first, then, on branch `legend-under-globes`, floating: in the
+    corner beside the timeline's foot and draggable like the legend, so the bars in the cells' corners stay clear): equator and prime meridian (far halves faint), an N arrow out of the
     north pole (faint while the pole is on the far side), a cross at the point facing the viewer and its latitude
     and longitude. One for all globes (they share one orientation), fed by the stage's `onTurn` (the quaternion,
     only when a drawn frame turned it). Decided: a click turns north up (with the trackball); in the camera's PNG,
     not in the GIF (its overlay is drawn once, so the symbol would stand still; hidden while the GIF is made).
+17. **Legend under each globe** (2026-12-03, branch `legend-under-globes`, an experiment): a button on the legend
+    panel moves the color bars under the globes (each globe its own look's bar, one per globe even when globes share
+    a look; in `.stage` like the labels, in the bottom right corner of the globe's cell; until 2026-12-03 just below
+    the globe, raised over its foot where the cell had no room), and a button on each bar moves them back (`under` in `App.svelte`, not saved). The stippling
+    text is one line in both places (in full on hover); the camera's PNG writes the full descriptions under the
+    timeline (`notes`, `screenshot()`'s 4th argument), one line per look. Open: whether to keep it, and whether the
+    GIF gets the notes too. With the interface enlarged (size above ×1), the bars under the globes have text 40% of its
+    enlarged size, e.g. 9.6 px on screen at ×2 (asked for; the panel keeps its size); the bar, thumbs and stippling
+    icon keep the enlarged size. Their color bar is shorter than the panel's (98 px, not 200).
 
 Next (candidates, not chosen yet):
 
