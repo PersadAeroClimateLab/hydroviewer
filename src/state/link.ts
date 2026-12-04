@@ -52,6 +52,7 @@ const V1: [keyof SavedView | 'looks', unknown][] = [
   // The detached globes' own looks: [globe position, colormap, reverse, columnColormap, stipple, thresholds, ranges,
   // columnRanges] each, encoded as fields 4–7 and 11–13. Appended 2026-12-01; fields 4–7 and 11–13 are the shared look.
   ['looks', []],
+  ['blackCoastlines', 0], // 0 or 1. Appended 2026-12-04
 ];
 
 // Rounding below what anyone sees: lon and lat to 0.01° (about 1 km), zoom to 0.001, slider values to 4 significant
@@ -87,6 +88,7 @@ function toV1(v: SavedView): unknown[] {
     view: [r(v.view.lon, 2), r(v.view.lat, 2), r(v.view.zoom, 3)],
     spin: +v.spin,
     background: v.background?.slice(1) ?? null,
+    blackCoastlines: +v.blackCoastlines,
     looks: v.globes.flatMap((g, i) =>
       g.look
         ? [[i, colormapOut(g.look.colormap), +g.look.reverse, colormapOut(g.look.columnColormap), g.look.stipple, roundAll(g.look.thresholds), roundAll(g.look.ranges), roundAll(g.look.columnRanges)]]
@@ -144,6 +146,7 @@ function fromV1(t: unknown[]): SavedView {
     view: { lon, lat, zoom },
     spin: field(15) === 1,
     background: typeof field(16) === 'string' ? `#${field(16)}` : null,
+    blackCoastlines: field(18) === 1,
   };
 }
 

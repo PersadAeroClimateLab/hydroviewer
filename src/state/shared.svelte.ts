@@ -16,6 +16,7 @@ export const COLUMN_SCALE = { min: 0, max: 0.2, initial: 0.08 };
 // keeps the closest zoom outside the tallest columns.
 export const COLUMN_MULTIPLIER = { min: 1, max: 10 };
 // `background` is the stage's color behind the globes, flat ('#rrggbb'); null: the theme's soft gradient.
+// `blackCoastlines` draws the coastlines black instead of white (on light colormaps).
 // `reverse` draws the map's colormap back to front (globe, color bar, PNG, and the columns while they follow the map).
 // `columnColormap` colors the columns (still by the metric's value) with a map of their own; null: the map's.
 // `spin`: the globe turns slowly on its own (on unless the system asks for reduced motion).
@@ -30,6 +31,7 @@ export const shared = $state<{
   colormap: Colormap;
   reverse: boolean;
   background: string | null;
+  blackCoastlines: boolean;
   metric: string;
   insetLeft: number;
   insetTop: number;
@@ -51,6 +53,7 @@ export const shared = $state<{
   colormap: defaultColormap,
   reverse: false,
   background: null,
+  blackCoastlines: false,
   metric: 'pr',
   insetLeft: 0,
   insetTop: 0,
@@ -73,7 +76,7 @@ export const shared = $state<{
 export type SharedState = typeof shared;
 
 // The settings as the page starts, for whatever a saved view lacks (src/state/snapshot.ts).
-export const DEFAULTS = (({ metric, colormap, reverse, background, columnColormap, stipple, stippleSize, columnScale, columnMultiplier, spin }) => ({
-  metric, colormap, reverse, background, columnColormap, stipple, stippleSize, columnScale, columnMultiplier, spin,
+export const DEFAULTS = (({ metric, colormap, reverse, background, blackCoastlines, columnColormap, stipple, stippleSize, columnScale, columnMultiplier, spin }) => ({
+  metric, colormap, reverse, background, blackCoastlines, columnColormap, stipple, stippleSize, columnScale, columnMultiplier, spin,
   thresholds: {}, ranges: {}, columnRanges: {},
 }))($state.snapshot(shared));

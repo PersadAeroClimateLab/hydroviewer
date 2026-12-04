@@ -140,8 +140,9 @@ const columnFragment = /* glsl */ `
   }
 `;
 const coastShader = /* glsl */ `
+  uniform vec3 color;
   void main() {
-    gl_FragColor = vec4(1.0, 1.0, 1.0, 0.6);
+    gl_FragColor = vec4(color, 0.6);
   }
 `;
 const haloVertex = /* glsl */ `
@@ -229,8 +230,13 @@ export function globeKit(renderer: WebGLRenderer, spacing: number) {
       blending: AdditiveBlending,
       depthWrite: false,
     }),
-    // Coastlines a little above the surface, so they are not lost in it.
-    coastMaterial: new ShaderMaterial({ uniforms: { lift: { value: 0.003 } }, vertexShader, fragmentShader: coastShader, transparent: true }),
+    // Coastlines a little above the surface, so they are not lost in it; white, or black (`blackCoastlines`).
+    coastMaterial: new ShaderMaterial({
+      uniforms: { lift: { value: 0.003 }, color: { value: new Vector3(1, 1, 1) } },
+      vertexShader,
+      fragmentShader: coastShader,
+      transparent: true,
+    }),
     coast: undefined as BufferGeometry | undefined,
     columns: columnGeometry(spacing),
     // Returns whether anything changed.
