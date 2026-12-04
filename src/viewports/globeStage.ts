@@ -43,7 +43,8 @@ export const globeStage = (
 ): Viewport => ({
   mount(el, initial) {
     const renderer = new WebGLRenderer({ alpha: true, antialias: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const pixelRatio = () => Math.min(devicePixelRatio, 2);
+    renderer.setPixelRatio(pixelRatio());
     renderer.outputColorSpace = LinearSRGBColorSpace; // the colormap already holds display colors
     el.append(renderer.domElement);
     const kit = globeKit(renderer, initial.stippleSize);
@@ -204,6 +205,12 @@ export const globeStage = (
       render();
       (e as CustomEvent<(canvas: HTMLCanvasElement) => void>).detail(renderer.domElement);
     };
+    // Finer pictures than the screen's (the rotation MP4): `pixelratio` draws the canvas at its detail's pixels per CSS
+    // px, or the screen's again for 0. Cells and viewports are in CSS px, so nothing moves.
+    const setPixelRatio = (e: Event) => {
+      renderer.setPixelRatio((e as CustomEvent<number>).detail || pixelRatio());
+      redraw();
+    };
 
     // The view for a saved view: a `view` event on the canvas, whose detail is called with it; `setview` (detail: a
     // view) turns and zooms there at once, north up, stopping a flick (the rotation GIF relies on north up).
@@ -321,6 +328,7 @@ export const globeStage = (
     canvas.addEventListener('pointercancel', (e) => ((press = undefined), onUp(e)), { signal });
     canvas.addEventListener('capture', capture, { signal });
     canvas.addEventListener('draw', drawTo, { signal });
+    canvas.addEventListener('pixelratio', setPixelRatio, { signal });
     canvas.addEventListener('view', view, { signal });
     canvas.addEventListener('setview', setView, { signal });
     canvas.addEventListener('northup', northUp, { signal });

@@ -31,6 +31,7 @@ rendered in the browser with JavaScript: three.js for maps and globes, Observabl
 | Data format | Zarr v3, core codecs only (`bytes` + `gzip`) | Decided, verified | zarr-python writes it; v3 consolidated metadata works. |
 | Browser Zarr reader | zarrita.js 0.7.5 | Decided, verified | Reads v2/v3 over HTTP. Its WASM codecs (blosc, lz4, zstd) are lazy chunks our gzip data never loads. |
 | Page screenshot | html-to-image 1.11.13 | Decided 2026-11-19 | The camera button's picture (globes with labels, legend, timeline; not the tree, metric pane or tools). No browser API screenshots a page, and drawing the legend and the timeline's SVG again by hand (~200 lines, kept in step with every UI change) was the alternative. It renders the DOM through the browser (SVG foreignObject), so the picture matches the screen; ~8 kB gzipped, loaded only on the first click. It cannot copy styled pseudo-elements such as range-slider thumbs, so those are left out of the picture. |
+| MP4 muxing | mp4-muxer 5.2.2 | Decided 2026-12-04 | The camera's rotation MP4 (phase 18). The browser encodes H.264 itself (WebCodecs `VideoEncoder`) but has no MP4 writer; mp4-muxer (MIT, 9 kB gzipped, loaded on click) writes one video track with the index at the front. Deprecated by its author for Mediabunny (MPL-2.0, 54 kB gzipped); MP4 boxes do not change and we use one constant-rate track, so it is enough. Our own muxer (~150-200 lines) would be hard to check against QuickTime and PowerPoint here. Scope and measurements: `docs/llm/MP4_EXPORT_PLAN.md`. |
 | GIF encoding | gifenc 1.0.3 | Decided 2026-11-30 | The camera's rotation GIF (phase 11). Browsers have no GIF encoder; gifenc (MIT, 9 KB, no dependencies, no network) quantizes to one palette and LZW-encodes frame by frame, loaded only on click. Writing our own (median cut plus LZW, about 250 lines) would gain nothing. Measured: under a second to encode 120 frames of 800 px. |
 | Bucket | Cloudflare R2, public, CORS | Planned, verified with a temporary bucket | Behaves like the emulator. |
 | trame / ParaView | **Removed** (2026-11-17) | Decided | Previously an optional iframe viewport backed by a Python VTK server, then a dev tool. Dropped to keep one renderer: no mirrored scenes, no server, no Python outside prep. Custom colormaps also need it gone (an iframe only takes initial state through its URL). Last version with it: merge `6506c10`, tag `grid-trame-archive`. |
@@ -348,9 +349,32 @@ Done since, all merged into `main` (open points noted per phase):
     GIF gets the notes too. With the interface enlarged (size above ×1), the bars under the globes have text 40% of its
     enlarged size, e.g. 9.6 px on screen at ×2 (asked for; the panel keeps its size); the bar, thumbs and stippling
     icon keep the enlarged size. Their color bar is shorter than the panel's (98 px, not 200).
+18. **Rotation MP4** (2026-12-04, branch `mp4-export`, `docs/llm/MP4_EXPORT_PLAN.md`): a third camera entry, the GIF's
+    turn as an H.264 MP4 (`src/ui/rotationVideo.ts`): fitted inside 1920 x 1080 in the page's shape (sides even), 60 fps,
+    12 s, 720 frames 0.5° apart, 12 Mbit/s, the browser's `VideoEncoder` (H.264 High 4.2) and mp4-muxer (index at the
+    front). The user's first videos (Firefox on Linux, whose WebCodecs encoder is the system's x264, with B-frames)
+    stuttered: they held a quarter of the frames, since mp4-muxer takes a chunk's timestamp as its decode time and
+    refused every B-frame (they come after the later frame they depend on), inside the encoder's output callback, so
+    silently. Now the chunks are muxed after `flush()` with decode times (the k-th chunk at the k-th timestamp, shown a
+    reordering delay later: 2 frames for x264, 0 for Chrome's OpenH264), and fewer chunks than frames fail the export.
+    Checked with real x264 B-frame packets through a stand-in encoder (720 numbered frames, all back in order). On the
+    way, 30 fps was raised to 60 before the cause was found (the judder guess was wrong); which to keep is open. Shown only where that encoder is supported (`canEncodeVideo()`; never outside a secure context), else hidden
+    (decided). The frames are shared with the GIF (`src/ui/rotationFrames.ts`, moved code; the GIF's output is unchanged
+    up to run-to-run noise in the globes, checked). Finer than the screen: the stage's `pixelratio` event draws the
+    globes at the picture's pixels per CSS px for the export (restored after, also on Cancel), and the page layers are
+    rendered at that ratio. Measured here (1440 x 900 window, software OpenH264, no GPU), one globe: 1460 x 1080,
+    16.2 MB and 375 s at 60 fps (9.8 MB and 158 s at 30; three globes at 30: 11.9 MB, 394 s); it plays and seeks in
+    Chromium. Not checked here: QuickTime, PowerPoint.
 
 Next (candidates, not chosen yet):
 
+- **Next: small fixes left from phase 17** (noted 2026-12-03, to do after the MP4 export, phase 18):
+  - the per-globe bar's title wraps ("Precipitation," / "mm/day") at Interface size ×1, since the bars got shorter;
+  - the orientation symbol's default spot overlaps the timeline's right end by ~4 px at 1440 px wide (more on
+    narrower screens);
+  - the stippling dots icon under the globes keeps its enlarged size next to the 40% text;
+  - the text under the globes jumps from 12 px to ~5 px on screen between Interface size ×1 and ×1.1 (the 40% applies
+    at once above ×1).
 - Issues found by a one-off profile of the production build against R2 (2026-11-30), less the phone toolbar fixed
   in phase 12: no message without WebGL 2, landscape phones get the desktop layout, the legend covers
   small phones' globes. Startup is ~0.58 MB, a year step ~183 kB per globe; CPU and memory are not constraints.
