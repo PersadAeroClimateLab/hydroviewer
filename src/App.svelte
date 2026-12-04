@@ -14,6 +14,7 @@
   import DataTree from './ui/DataTree.svelte';
   import MetricPane from './ui/MetricPane.svelte';
   import About from './ui/About.svelte';
+  import StatInfo, { HOW } from './ui/StatInfo.svelte';
   import CameraMenu from './ui/CameraMenu.svelte';
   import ColorPicker from './ui/ColorPicker.svelte';
   import ColormapPicker from './ui/ColormapPicker.svelte';
@@ -412,20 +413,25 @@
     const t = fmt(look.thresholds[`${m.id}/${st.id}`] ?? st.threshold, st.units);
     const columns = shared.columnScale > 0;
     return {
+      id: st.id,
       word: st.id[0].toUpperCase() + st.id.slice(1),
       full: `Stippling: ${st.name.toLowerCase()}, dots where ≥ ${t}${columns ? `; columns: height ∝ value, tallest at ≥ ${fmt(st.range[1], st.units)}` : ''}.`,
     };
   };
   // Under each globe (an experiment): every globe shows its own look's color bar below it, instead of the panel.
   let under = $state(false);
-  // The full stippling descriptions, written under the timeline in the PNG.
-  const notes = $derived(
-    rows.flatMap((r) => {
+  // Written under the timeline in the pictures: the full stippling descriptions, then how each statistic stippled is
+  // calculated (once, however many looks stipple it).
+  const notes = $derived.by(() => {
+    const used = rows.flatMap((r) => {
       const s = stippling(r.look, r.globe);
-      return s ? [`${detached ? `${r.name}: ` : ''}${s.full}`] : [];
-    }),
-  );
+      return s ? [{ s, line: `${detached ? `${r.name}: ` : ''}${s.full}` }] : [];
+    });
+    const how = [...new Set(used.map((u) => u.s.id))].flatMap((id) => (HOW[id] ? [HOW[id]] : []));
+    return [...used.map((u) => u.line), ...how];
+  });
   let about: ReturnType<typeof About>;
+  let statInfo: ReturnType<typeof StatInfo>;
   // The camera: a picture of the globes with their labels, the legend and the timeline (src/ui/screenshot.ts).
   let main: HTMLElement;
   let shooting = $state(false);
@@ -457,8 +463,8 @@
       const heading = `Hydroviewer · ${metric.name}, ${metric.units}`;
       const progress = (done: number, total: number) => recording && Object.assign(recording, { done, total });
       const blob = await (kind === 'GIF'
-        ? rotationGif(main, keep, heading, progress, abort.signal)
-        : rotationVideo(main, keep, heading, kind, progress, abort.signal));
+        ? rotationGif(main, keep, heading, notes, progress, abort.signal)
+        : rotationVideo(main, keep, heading, notes, kind, progress, abort.signal));
       download(blob, `hydroviewer-${metric.id}-${focus.year}${kind === '4K' ? '-4k' : ''}.${kind === 'GIF' ? 'gif' : 'mp4'}`);
     } catch (e) {
       if (!abort.signal.aborted) say(`Could not make the ${what}: ${e instanceof Error ? e.message : e}`, true);
@@ -508,14 +514,24 @@
 
 <!-- A look's color bar, its stippling in one line (in full on hover and in the PNG's notes) and, while the columns
      have a colormap of their own, their color bar. -->
-<!-- The stippling by one word with its symbol, in full on hover (2026-12-04: the line it replaced stuck out); the PNG
-     writes it in full under the timeline. -->
+<!-- The stippling by one word with its symbol, in full on hover (2026-12-04: the line it replaced stuck out), and an
+     info button for how it is calculated; the pictures write both under the timeline. -->
 {#snippet legend(title: string, look: Look, globe: Globe, label: string)}
   {@const s = stippling(look, globe)}
   {@const own = look.columnColormap}
   {@render scale(title, shown(look), look.ranges, label)}
   {#if s}
-    <div class="extra" title={s.full}><i class="dots" aria-hidden="true"></i>{s.word}</div>
+    <div class="extra" title={s.full}>
+      <i class="dots" aria-hidden="true"></i>{s.word}
+      {#if HOW[s.id]}
+        <button data-no-shot class="info" aria-label="How {s.id} is calculated" title="How {s.id} is calculated" onclick={() => statInfo.show()}>
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.75" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle cx="8" cy="4.9" r="1" fill="currentColor" /><rect x="7.25" y="6.9" width="1.5" height="4.6" rx="0.5" fill="currentColor" />
+          </svg>
+        </button>
+      {/if}
+    </div>
   {/if}
   {#if s && shared.columnScale > 0 && own && own.id !== look.colormap.id}
     <div class="extra">
@@ -889,6 +905,7 @@
     />
 
     <About mock={catalog.mock ?? false} bind:this={about} />
+    <StatInfo bind:this={statInfo} />
 
     {#if notice}
       <div data-no-shot class="panel notice" class:error={notice.error} role="status">{notice.text}</div>
@@ -1175,6 +1192,21 @@
     width: max-content;
     min-width: 98px;
     max-width: 100%;
+  }
+  .info {
+    display: inline-flex;
+    vertical-align: -0.12em;
+    margin-left: 4px;
+    padding: 1px;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  .info:hover {
+    color: var(--fg);
+    background: color-mix(in srgb, var(--fg) 10%, transparent);
   }
   .spread {
     display: flex;
