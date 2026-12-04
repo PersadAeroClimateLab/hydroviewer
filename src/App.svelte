@@ -22,7 +22,7 @@
   import ViewportHost from './ui/ViewportHost.svelte';
   import { download, fieldPng } from './viewports/exportPng';
   import { GIF, rotationGif } from './ui/rotationGif';
-  import { canEncodeVideo, VIDEO, rotationVideo } from './ui/rotationVideo';
+  import { rotationVideo, VIDEO, videoSizes, type VideoSize } from './ui/rotationVideo';
   import { screenshot } from './ui/screenshot';
   import { reversed, type Colormap } from './viewports/colormaps';
   import { FILL, globeStage, START, type Cell } from './viewports/globeStage';
@@ -373,41 +373,45 @@
       shooting = false;
     }
   };
-  // The rotations (GIF, MP4): the page is held still (a cover with the progress and Cancel) while the globes turn.
-  let recording = $state<{ kind: 'GIF' | 'MP4'; done: number; total: number; abort: AbortController }>();
-  const saveRotation = async (kind: 'GIF' | 'MP4') => {
+  // The rotations (GIF, MP4 in 1080p or 4K): the page is held still (a cover with the progress and Cancel) while the
+  // globes turn.
+  let recording = $state<{ what: string; done: number; total: number; abort: AbortController }>();
+  const saveRotation = async (kind: 'GIF' | VideoSize) => {
+    const what = kind === 'GIF' ? 'GIF' : kind === '4K' ? '4K MP4' : 'MP4';
     const abort = new AbortController();
-    recording = { kind, done: 0, total: 0, abort };
+    recording = { what, done: 0, total: 0, abort };
     shooting = true;
     await tick();
     try {
       const keep = [...main.querySelectorAll('.cell, .cell-legend, .legend, .time')];
-      const blob = await (kind === 'GIF' ? rotationGif : rotationVideo)(
-        main,
-        keep,
-        `Hydroviewer · ${metric.name}, ${metric.units}`,
-        (done, total) => recording && Object.assign(recording, { done, total }),
-        abort.signal,
-      );
-      download(blob, `hydroviewer-${metric.id}-${focus.year}.${kind.toLowerCase()}`);
+      const heading = `Hydroviewer · ${metric.name}, ${metric.units}`;
+      const progress = (done: number, total: number) => recording && Object.assign(recording, { done, total });
+      const blob = await (kind === 'GIF'
+        ? rotationGif(main, keep, heading, progress, abort.signal)
+        : rotationVideo(main, keep, heading, kind, progress, abort.signal));
+      download(blob, `hydroviewer-${metric.id}-${focus.year}${kind === '4K' ? '-4k' : ''}.${kind === 'GIF' ? 'gif' : 'mp4'}`);
     } catch (e) {
-      if (!abort.signal.aborted) say(`Could not make the ${kind}: ${e instanceof Error ? e.message : e}`, true);
+      if (!abort.signal.aborted) say(`Could not make the ${what}: ${e instanceof Error ? e.message : e}`, true);
     } finally {
       shooting = false;
       recording = undefined;
     }
   };
   const saveGif = () => saveRotation('GIF');
-  const saveVideo = () => saveRotation('MP4');
-  // Offered only where this browser can encode it (hidden otherwise, decided 2026-12-04).
-  let video = $state(false);
-  onMount(() => void canEncodeVideo().then((ok) => (video = ok)));
+  // Each size offered only where this browser can encode it (none: no MP4, decided 2026-12-04).
+  let sizes = $state<VideoSize[]>([]);
+  onMount(() => void videoSizes().then((s) => (sizes = s)));
   // The tools that leave the top row on smaller screens (`roomy`), as gear menu entries.
   const compactActions = $derived([
     { label: 'Copy link', note: 'A link to this view', run: copyLink },
     { label: 'Picture (PNG)', note: 'The globes as they are now', run: savePicture, disabled: shooting },
     { label: 'Rotation (GIF)', note: `One full turn, a ${GIF.seconds} s loop`, run: saveGif, disabled: shooting },
-    ...(video ? [{ label: 'Rotation (MP4)', note: `One full turn, ${VIDEO.seconds} s, 1080p`, run: saveVideo, disabled: shooting }] : []),
+    ...sizes.map((size) => ({
+      label: `Rotation (MP4, ${size})`,
+      note: `One full turn, ${VIDEO.seconds} s`,
+      run: () => saveRotation(size),
+      disabled: shooting,
+    })),
     { label: 'Turn north up', note: 'Upright around the point facing you', run: northUp, disabled: !shared.trackball },
   ]);
   const step = (by: number) => {
@@ -598,7 +602,7 @@
             />
           </svg>
         </button>
-        <CameraMenu busy={shooting} {video} onPicture={savePicture} onGif={saveGif} onVideo={saveVideo} />
+        <CameraMenu busy={shooting} {sizes} onPicture={savePicture} onGif={saveGif} onVideo={saveRotation} />
         <button
           class="tool"
           aria-label="Turn north up"
@@ -789,7 +793,7 @@
   {#if recording}
     <div class="cover" data-no-shot style:zoom={ui !== 1 ? ui : null}>
       <div class="panel making" role="status">
-        Making the {recording.kind}… {recording.total ? `${recording.done} / ${recording.total}` : ''}
+        Making the {recording.what}… {recording.total ? `${recording.done} / ${recording.total}` : ''}
         <button class="reset" onclick={() => recording?.abort.abort()}>Cancel</button>
       </div>
     </div>

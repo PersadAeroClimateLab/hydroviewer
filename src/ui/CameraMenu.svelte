@@ -1,18 +1,26 @@
 <script lang="ts">
-  // The camera button: a menu of the pictures, a still PNG, a turning GIF and, where the browser can encode one
-  // (`video`), the same turn as an MP4 (src/ui/screenshot.ts, rotationGif.ts, rotationVideo.ts). Closes on choosing,
-  // Escape or a click elsewhere.
+  // The camera button: a menu of the pictures, a still PNG, a turning GIF and, in the sizes the browser can encode
+  // (`sizes`, none: no entry), the same turn as an MP4 (src/ui/screenshot.ts, rotationGif.ts, rotationVideo.ts). With
+  // more than one size, the MP4 entry opens a choice of them. Closes on choosing, Escape or a click elsewhere.
   import { GIF } from './rotationGif';
-  import { VIDEO } from './rotationVideo';
+  import { VIDEO, type VideoSize } from './rotationVideo';
 
   let {
     busy,
-    video,
+    sizes,
     onPicture,
     onGif,
     onVideo,
-  }: { busy: boolean; video: boolean; onPicture: () => void; onGif: () => void; onVideo: () => void } = $props();
+  }: {
+    busy: boolean;
+    sizes: VideoSize[];
+    onPicture: () => void;
+    onGif: () => void;
+    onVideo: (size: VideoSize) => void;
+  } = $props();
+  const NOTES: Record<VideoSize, string> = { '1080p': 'Slides, screens', '4K': 'Big screens' };
   let open = $state(false);
+  let picking = $state(false); // the MP4's sizes shown
   let root: HTMLDivElement;
   const choose = (action: () => void) => {
     open = false;
@@ -33,7 +41,7 @@
     aria-haspopup="menu"
     aria-expanded={open}
     disabled={busy}
-    onclick={() => (open = !open)}
+    onclick={() => ((open = !open), (picking = false))}
   >
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
       <path
@@ -52,10 +60,25 @@
         Rotation (GIF)
         <small>One full turn, a {GIF.seconds} s loop, {GIF.width} px wide</small>
       </button>
-      {#if video}
-        <button role="menuitem" onclick={() => choose(onVideo)}>
+      {#if sizes.length > 1}
+        <button role="menuitem" aria-haspopup="true" aria-expanded={picking} onclick={() => (picking = !picking)}>
+          Rotation (MP4) <span class="more" aria-hidden="true">{picking ? '▴' : '▾'}</span>
+          <small>One full turn, {VIDEO.seconds} s, for slides and video</small>
+        </button>
+        {#if picking}
+          <div class="sizes">
+            {#each sizes as size (size)}
+              <button role="menuitem" onclick={() => choose(() => onVideo(size))}>
+                {size}
+                <small>{NOTES[size]}</small>
+              </button>
+            {/each}
+          </div>
+        {/if}
+      {:else if sizes.length}
+        <button role="menuitem" onclick={() => choose(() => onVideo(sizes[0]))}>
           Rotation (MP4)
-          <small>One full turn, {VIDEO.seconds} s, 1080p, for slides and video</small>
+          <small>One full turn, {VIDEO.seconds} s, {sizes[0]}, for slides and video</small>
         </button>
       {/if}
     </div>
@@ -109,6 +132,19 @@
   .menu button:hover,
   .menu button:focus-visible {
     background: color-mix(in srgb, var(--fg) 10%, transparent);
+  }
+  .sizes {
+    display: flex;
+    align-items: start;
+    gap: 4px;
+    padding-left: 12px;
+  }
+  .sizes button {
+    flex: 1;
+  }
+  .more {
+    color: var(--muted);
+    font-size: 11px;
   }
   small {
     display: block;
