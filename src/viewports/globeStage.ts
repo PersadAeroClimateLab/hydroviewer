@@ -385,6 +385,11 @@ export const globeStage = (
           redraw();
         }
         if (kit.setSpacing(state.stippleSize)) redraw();
+        const coast = state.blackCoastlines ? 0 : 1;
+        if (kit.coastMaterial.uniforms.color.value.x !== coast) {
+          kit.coastMaterial.uniforms.color.value.setScalar(coast);
+          redraw();
+        }
         // Column height: a fraction of the radius times an integer multiplier; the closest zoom stays outside the
         // tallest columns (the next frame's controls.update() clamps the camera).
         if (state.columnScale * state.columnMultiplier !== scale) {

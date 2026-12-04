@@ -216,7 +216,9 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   equirectangular PNG, one pixel per cell, `exportPng.ts`, saves and opens views, and imports colormaps; below Reset legend position and above Download PNG,
   **Background Color**: `shared.background`, the stage's color behind the globes, flat, with a Default button back to
   the theme's soft gradient (null); applied by overriding `--stage-inner` and `--stage-outer` on `main`, so the
-  camera's PNG, which fills with `--stage-inner`, matches. Its swatch opens `src/ui/ColorPicker.svelte` in place in
+  camera's PNG, which fills with `--stage-inner`, matches. Under it the **Black coastlines** switch
+  (`shared.blackCoastlines`, 2026-12-04): the coastlines black instead of white (a `color` uniform on the shared
+  coast material), in saved views, links (field 18, appended to v1) and undo. Its swatch opens `src/ui/ColorPicker.svelte` in place in
   the menu (not a floating window, which the scrolling menu would clip; not the native color input, whose system
   dialog has a confirm button and cannot be changed): a hue and saturation wheel, a brightness slider and the hex
   code, each change applied at once; Escape closes only it. The tools panel sits above the timeline, and above the
@@ -248,7 +250,7 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
 The page starts on the colormap 213b (`defaultColormap` in `src/state/colormaps.svelte.ts`, viridis until 2026-12-03;
 links are unaffected, their colormap default being the frozen `COLORMAPS[0]`, viridis).
 
-Shared state (the look fields being the shared look) is `{ colormap, reverse, background, metric, insetLeft, insetTop, insetBottom, spin, trackball, globes, focus, selected, stipple, columnScale, columnMultiplier, columnColormap, stippleSize, thresholds, ranges, columnRanges }` (`src/state/shared.svelte.ts`; the colormap object itself, so viewports need no
+Shared state (the look fields being the shared look) is `{ colormap, reverse, background, blackCoastlines, metric, insetLeft, insetTop, insetBottom, spin, trackball, globes, focus, selected, stipple, columnScale, columnMultiplier, columnColormap, stippleSize, thresholds, ranges, columnRanges }` (`src/state/shared.svelte.ts`; the colormap object itself, so viewports need no
 registry). Real data is in the same layout as the mock (the pipeline writes `catalog.json` and annual
 metrics from daily `pr`; model set decided 2026-11-19: 10 models in all four SSPs, at most 10
 members each, `docs/llm/DATA_VOLUME.md` §4b; built 2026-11-20 into `.../cmip6-full`, uploaded to R2 and read

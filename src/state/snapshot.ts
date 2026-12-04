@@ -23,6 +23,7 @@ export interface Settings {
   colormap: Colormap;
   reverse: boolean;
   background: string | null; // '#rrggbb'; null: the theme's default
+  blackCoastlines: boolean;
   columnColormap: Colormap | null;
   stipple: string;
   stippleSize: number;
@@ -90,6 +91,7 @@ export function save(
     metric: s.metric,
     ...savedLook(s),
     background: s.background,
+    blackCoastlines: s.blackCoastlines,
     stippleSize: s.stippleSize,
     columnScale: s.columnScale,
     columnMultiplier: s.columnMultiplier,
@@ -221,6 +223,7 @@ export function restore(raw: unknown, ctx: RestoreContext): Restored {
     metric,
     ...shared,
     background: v.background === null ? null : typeof v.background === 'string' && /^#[0-9a-f]{6}$/i.test(v.background) ? v.background.toLowerCase() : d.background,
+    blackCoastlines: typeof v.blackCoastlines === 'boolean' ? v.blackCoastlines : d.blackCoastlines,
     stippleSize: clamp(v.stippleSize, ctx.limits.stippleSize, d.stippleSize),
     columnScale: clamp(v.columnScale, ctx.limits.columnScale, d.columnScale),
     columnMultiplier: Math.round(clamp(v.columnMultiplier, ctx.limits.columnMultiplier, d.columnMultiplier)),

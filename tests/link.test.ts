@@ -18,6 +18,7 @@ const view: SavedView = {
   colormap: 'structured/DivBgrayYellowmud',
   reverse: true,
   background: null,
+  blackCoastlines: false,
   columnColormap: { name: 'Mine', space: 'lab', points: [[0, 0, 0, 0], [1, 1, 1, 1]] },
   stipple: 'agreement',
   stippleSize: 1.5,
@@ -52,13 +53,16 @@ test('a link opens the view it was made from, rounded, its imported colormap by 
   assert.ok((await encodeLink(start)).length < 40);
   // The background (field 16, appended after the first links were made) travels too.
   assert.equal((await decodeLink(await encodeLink({ ...view, background: '#1a2b3c' })))!.background, '#1a2b3c');
+  // So do black coastlines (field 18, appended 2026-12-04).
+  assert.equal((await decodeLink(await encodeLink({ ...view, blackCoastlines: true })))!.blackCoastlines, true);
 });
 
 test('version 1 links keep opening as they did (frozen schema)', async () => {
   // Fails if a change to link.ts alters what an existing version 1 link means: a field moved or reinterpreted, a
   // default changed (the second link leaves them all out), or the colormap list reordered or edited (old links would
   // then show another map, with no warning). Such a change needs a new version; the colormap list may only grow at
-  // its end (keep this hash for its first 49 entries). Both links predate field 16 (background): they get its default.
+  // its end (keep this hash for its first 49 entries). Both links predate fields 16 (background) and 18 (black
+  // coastlines): they get their defaults.
   const v1 =
     'v1=Jc0xC8IwFATg__Lm85mXNDZ2FcdOjiFDsVEKNYa0TtL_Lqlww_HBcd57WpasG0ugPVppG7CrdVUvQ7re-tqKTJLlIQQtSoUAgVeQALqPI8E4CGh65XdZu35KkUDDs8T4imklCFsoFm0sDL51clxyicNI3YlNa7c_UucVN7pesAsb0mee4Q_nlrWFERYN4daZABV-';
   assert.deepEqual(plain(await decodeLink(`#${v1}`)), plain(opened));
@@ -67,7 +71,7 @@ test('version 1 links keep opening as they did (frozen schema)', async () => {
     format: 'hydroviewer-view', version: 1, globes: [{ scenario: 'ssp245', year: 2025 }], focus: 0, selected: [], metric: 'pr',
     colormap: 'viridis', reverse: false, columnColormap: null, stipple: 'spread', stippleSize: 2.5, columnScale: 0.08,
     columnMultiplier: 1, thresholds: {}, ranges: {}, columnRanges: {}, view: { lon: 15, lat: 12, zoom: 1 }, spin: true,
-    background: null,
+    background: null, blackCoastlines: false,
   });
   const pinned = createHash('sha256').update(JSON.stringify(COLORMAPS.slice(0, 49))).digest('hex');
   assert.equal(pinned, 'b94841e77bc46bce5f7597ff1e5f38770ab9e53840d5aabf95405b52356fdde0');

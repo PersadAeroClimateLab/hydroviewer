@@ -10,7 +10,7 @@ const viridis = map('viridis');
 const builtIn = [viridis, map('cool/17b', '17b')];
 const run = (scenario: string, model: string, members: string[]) => ({ scenario, model, institution: 'X', members, maps: members, store: '', ensemble: '', series: 0 });
 const defaults: Settings = {
-  metric: 'pr', colormap: viridis, reverse: false, background: null, columnColormap: null, stipple: 'spread', stippleSize: 2.5,
+  metric: 'pr', colormap: viridis, reverse: false, background: null, blackCoastlines: false, columnColormap: null, stipple: 'spread', stippleSize: 2.5,
   columnScale: 0.08, columnMultiplier: 1, thresholds: {}, ranges: {}, columnRanges: {}, spin: true,
 };
 const ctx: RestoreContext = {
@@ -48,6 +48,7 @@ test('a saved view opens as it was saved', () => {
     colormap: imported,
     reverse: true,
     background: '#203040',
+    blackCoastlines: true,
     columnColormap: builtIn[1],
     stipple: '',
     stippleSize: 4,
@@ -98,6 +99,7 @@ test('what this catalog or page cannot show falls back and is named', () => {
       stippleSize: 99,
       columnMultiplier: 2.6,
       background: 'red',
+      blackCoastlines: 'yes',
       colormap: 'no-such-map',
       columnColormap: { name: 'Broken', points: [[0, 0, 0]] },
       ranges: { pr: [5, 1], cdd: [0, 50] },
@@ -119,6 +121,7 @@ test('what this catalog or page cannot show falls back and is named', () => {
   assert.deepEqual([r.colormap.id, r.columnColormap, r.imports], ['viridis', null, []]);
   assert.deepEqual(r.ranges, { cdd: [0, 50] });
   assert.equal(r.background, null);
+  assert.equal(r.blackCoastlines, false);
   assert.deepEqual(r.view, { lon: -160, lat: 90, zoom: 1 });
   assert.equal(r.warnings.length, 9, r.warnings.join('\n'));
   assert.ok(r.warnings.includes('Colormap "no-such-map" is not imported.'), r.warnings.join('\n'));

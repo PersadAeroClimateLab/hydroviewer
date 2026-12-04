@@ -400,6 +400,11 @@ Done since, all merged into `main` (open points noted per phase):
     does. Links are at most ~440 characters with the Pages URL (`VIEW_LINKS.md`), a 37 × 37 code for a typical view.
     The top row still has a 49 px gap between the tree chip and the tools at 1060 px. Checked: the code in a
     screenshot decodes to the link (OpenCV); not yet scanned with a phone.
+23. **Black coastlines** (2026-12-04, branch `coastline-color`): a gear-menu switch under Background Color draws the
+    coastlines black instead of white (`shared.blackCoastlines`, shared by all globes like the background; a
+    `color` uniform on the kit's coast material, so a toggle only sets it and redraws). In saved views, undo
+    ("coastlines") and links: field 18 appended to version 1 (`VIEW_LINKS.md`), so no `v2`; earlier links and files
+    open with white coastlines.
 
 Next (candidates, not chosen yet):
 

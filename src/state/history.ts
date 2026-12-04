@@ -13,6 +13,7 @@ export type Entry = Pick<
   | 'colormap'
   | 'reverse'
   | 'background'
+  | 'blackCoastlines'
   | 'columnColormap'
   | 'stipple'
   | 'stippleSize'
@@ -70,6 +71,7 @@ export function describe(a: Entry, b: Entry): string {
   add(a.colormap.id !== b.colormap.id || a.reverse !== b.reverse, 'colormap');
   add(a.columnColormap?.id !== b.columnColormap?.id, 'column colors');
   add(a.background !== b.background, 'background');
+  add(a.blackCoastlines !== b.blackCoastlines, 'coastlines');
   add(a.stipple !== b.stipple, 'stippling');
   add(a.stippleSize !== b.stippleSize, 'dot size');
   add(a.columnScale !== b.columnScale || a.columnMultiplier !== b.columnMultiplier, 'column height');

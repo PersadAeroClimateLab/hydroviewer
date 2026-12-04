@@ -314,6 +314,7 @@
       colormap: shared.colormap,
       reverse: shared.reverse,
       background: shared.background,
+      blackCoastlines: shared.blackCoastlines,
       columnColormap: shared.columnColormap,
       stipple: shared.stipple,
       stippleSize: shared.stippleSize,
@@ -894,6 +895,10 @@
             />
           </span>
         </div>
+        <label class="setting switch">
+          Black coastlines
+          <input type="checkbox" role="switch" bind:checked={shared.blackCoastlines} />
+        </label>
       </SettingsMenu>
     </section>
 
