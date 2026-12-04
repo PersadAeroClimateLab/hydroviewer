@@ -19,6 +19,8 @@ export const COLUMN_MULTIPLIER = { min: 1, max: 10 };
 // `blackCoastlines` draws the coastlines black instead of white (on light colormaps).
 // `reverse` draws the map's colormap back to front (globe, color bar, PNG, and the columns while they follow the map).
 // `columnColormap` colors the columns (still by the metric's value) with a map of their own; null: the map's.
+// `columnsByStatistic` colors them by the stippled statistic instead (its display range; moved ranges in
+// `columnRanges` by `<metric>/<statistic>`).
 // `spin`: the globe turns slowly on its own (on unless the system asks for reduced motion).
 // `trackball` (default): a drag turns the globes about any axis (over the poles, north no longer kept up); off: north
 // stays up. Not in saved views or links, which assume north up: a tilted view reopens upright around the same centre.
@@ -45,6 +47,7 @@ export const shared = $state<{
   columnScale: number;
   columnMultiplier: number;
   columnColormap: Colormap | null;
+  columnsByStatistic: boolean;
   stippleSize: number;
   thresholds: Record<string, number>;
   ranges: Record<string, [number, number]>;
@@ -67,6 +70,7 @@ export const shared = $state<{
   columnScale: COLUMN_SCALE.initial,
   columnMultiplier: COLUMN_MULTIPLIER.min,
   columnColormap: null,
+  columnsByStatistic: false,
   stippleSize: STIPPLE_SIZE.initial,
   thresholds: {},
   ranges: {},
@@ -76,7 +80,7 @@ export const shared = $state<{
 export type SharedState = typeof shared;
 
 // The settings as the page starts, for whatever a saved view lacks (src/state/snapshot.ts).
-export const DEFAULTS = (({ metric, colormap, reverse, background, blackCoastlines, columnColormap, stipple, stippleSize, columnScale, columnMultiplier, spin }) => ({
-  metric, colormap, reverse, background, blackCoastlines, columnColormap, stipple, stippleSize, columnScale, columnMultiplier, spin,
+export const DEFAULTS = (({ metric, colormap, reverse, background, blackCoastlines, columnColormap, columnsByStatistic, stipple, stippleSize, columnScale, columnMultiplier, spin }) => ({
+  metric, colormap, reverse, background, blackCoastlines, columnColormap, columnsByStatistic, stipple, stippleSize, columnScale, columnMultiplier, spin,
   thresholds: {}, ranges: {}, columnRanges: {},
 }))($state.snapshot(shared));

@@ -47,9 +47,12 @@ const commonGlsl = /* glsl */ `
   vec2 lonLatUv(vec3 p) {
     return vec2(atan(p.x, p.z) / 6.2831853 + 0.5, asin(clamp(p.y, -1.0, 1.0)) / 3.1415927 + 0.5);
   }
-  vec3 colorAt(vec2 uv) {
-    float t = clamp((texture2D(field, uv).r - range.x) / (range.y - range.x), 0.0, 1.0);
+  vec3 colorOf(float value) {
+    float t = clamp((value - range.x) / (range.y - range.x), 0.0, 1.0);
     return texture2D(lut, vec2((0.5 + t * ${(LUT_SIZE - 1).toFixed(1)}) / ${LUT_SIZE.toFixed(1)}, 0.5)).rgb;
+  }
+  vec3 colorAt(vec2 uv) {
+    return colorOf(texture2D(field, uv).r);
   }
   float lit(vec3 n) {
     return ${AMBIENT.toFixed(2)} + ${(1 - AMBIENT).toFixed(2)} * max(dot(n, light), 0.0);
@@ -105,13 +108,15 @@ const fragmentShader = /* glsl */ `
 // A column through each stipple dot (one instance per dot centre, lon and lat in radians), standing
 // radially from just under the surface to 1 + scale × value / top of the display range (clamped there), as wide as
 // the dot. Below the threshold, or with no height, it collapses to a point and draws nothing, so the threshold,
-// height and a new year only change uniforms and the texture. Colored with the field at its centre.
+// height and a new year only change uniforms and the texture. Colored with the field at its centre, or with the
+// statistic (`byStatistic`, its range in `range`).
 const columnVertex = /* glsl */ `
   ${commonGlsl}
   attribute vec2 centre;
   uniform float columnScale;
   uniform float columnRadius; // in radians of arc, which is globe units at the surface
   uniform float statisticTop;
+  uniform float byStatistic;
   varying vec3 vNormal;
   varying vec3 vColor;
   void main() {
@@ -127,7 +132,7 @@ const columnVertex = /* glsl */ `
     vec3 p = up * mix(base, 1.0 + h, position.y) + (east * position.x + south * position.z) * columnRadius;
     p *= step(stippleThreshold, v) * step(1e-4, h);
     vNormal = east * normal.x + up * normal.y + south * normal.z;
-    vColor = colorAt(uv);
+    vColor = byStatistic > 0.5 ? colorOf(v) : colorAt(uv);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   }
 `;
@@ -302,7 +307,8 @@ export function createGlobe(kit: GlobeKit, metrics: (node: string) => Metric[] |
   });
   const surface = new Mesh(kit.sphere, material);
   surface.visible = false; // until the first field arrives
-  const columnOwn = { range: { value: [0, 1] }, statisticTop: { value: 1 } }; // the map's range, or the columns' own
+  // The map's range, the columns' own, or the statistic's (`byStatistic`).
+  const columnOwn = { range: { value: [0, 1] }, statisticTop: { value: 1 }, byStatistic: { value: 0 } };
   const columnMaterial = new ShaderMaterial({
     uniforms: {
       ...own,
@@ -338,20 +344,28 @@ export function createGlobe(kit: GlobeKit, metrics: (node: string) => Metric[] |
 
   // The latest look, applied whenever it or the data change; each only sets uniforms.
   let settings: Look | undefined;
-  let stippled: { key: string; fallback: number } | undefined; // the stippled statistic, for its threshold
+  let stippled: { key: string; fallback: number; range: [number, number] } | undefined; // the stippled statistic
   let showing: { id: string; range: [number, number] } | undefined; // the metric on the globe now
   const apply = () => {
     if (!settings || !showing) return;
     // The stipple threshold: the statistic's default unless moved (shared `thresholds`).
     const t = stippled ? (settings.thresholds[stippled.key] ?? stippled.fallback) : 0;
     // Color ranges: the metric's (from its field) unless moved (shared `ranges`, `columnRanges`); the columns
-    // follow the map's range unless they have a colormap of their own.
+    // follow the map's range unless they have a colormap of their own, or are colored by the statistic (its range).
     const map = settings.ranges[showing.id] ?? showing.range;
     const ownMap = Boolean(settings.columnColormap) && settings.columnColormap!.id !== settings.colormap.id;
-    const column = ownMap ? (settings.columnRanges[showing.id] ?? showing.range) : map;
+    const byStatistic = settings.columnsByStatistic && stippled ? 1 : 0;
+    const column = byStatistic
+      ? (settings.columnRanges[stippled!.key] ?? stippled!.range)
+      : ownMap ? (settings.columnRanges[showing.id] ?? showing.range) : map;
     const [u, v] = [material.uniforms.range.value, columnOwn.range.value];
-    if (t === material.uniforms.stippleThreshold.value && u[0] === map[0] && u[1] === map[1] && v[0] === column[0] && v[1] === column[1]) return;
+    if (
+      t === material.uniforms.stippleThreshold.value && byStatistic === columnOwn.byStatistic.value &&
+      u[0] === map[0] && u[1] === map[1] && v[0] === column[0] && v[1] === column[1]
+    )
+      return;
     material.uniforms.stippleThreshold.value = t;
+    columnOwn.byStatistic.value = byStatistic;
     material.uniforms.range.value = [map[0], map[1]];
     columnOwn.range.value = [column[0], column[1]];
     redraw();
@@ -375,7 +389,7 @@ export function createGlobe(kit: GlobeKit, metrics: (node: string) => Metric[] |
     if (st) {
       material.uniforms.stipple.value = fill(material.uniforms.stipple.value, st);
       columnOwn.statisticTop.value = s!.range[1];
-      stippled = { key: `${m.id}/${s!.id}`, fallback: s!.threshold };
+      stippled = { key: `${m.id}/${s!.id}`, fallback: s!.threshold, range: s!.range };
     }
     surface.visible = true;
     apply();

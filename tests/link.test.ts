@@ -19,6 +19,7 @@ const view: SavedView = {
   reverse: true,
   background: null,
   blackCoastlines: false,
+  columnsByStatistic: false,
   columnColormap: { name: 'Mine', space: 'lab', points: [[0, 0, 0, 0], [1, 1, 1, 1]] },
   stipple: 'agreement',
   stippleSize: 1.5,
@@ -55,14 +56,16 @@ test('a link opens the view it was made from, rounded, its imported colormap by 
   assert.equal((await decodeLink(await encodeLink({ ...view, background: '#1a2b3c' })))!.background, '#1a2b3c');
   // So do black coastlines (field 18, appended 2026-12-04).
   assert.equal((await decodeLink(await encodeLink({ ...view, blackCoastlines: true })))!.blackCoastlines, true);
+  // And columns colored by the statistic (field 19, appended 2026-12-04).
+  assert.equal((await decodeLink(await encodeLink({ ...view, columnsByStatistic: true })))!.columnsByStatistic, true);
 });
 
 test('version 1 links keep opening as they did (frozen schema)', async () => {
   // Fails if a change to link.ts alters what an existing version 1 link means: a field moved or reinterpreted, a
   // default changed (the second link leaves them all out), or the colormap list reordered or edited (old links would
   // then show another map, with no warning). Such a change needs a new version; the colormap list may only grow at
-  // its end (keep this hash for its first 49 entries). Both links predate fields 16 (background) and 18 (black
-  // coastlines): they get their defaults.
+  // its end (keep this hash for its first 49 entries). Both links predate fields 16 (background), 18 (black
+  // coastlines) and 19 (columns by statistic): they get their defaults.
   const v1 =
     'v1=Jc0xC8IwFATg__Lm85mXNDZ2FcdOjiFDsVEKNYa0TtL_Lqlww_HBcd57WpasG0ugPVppG7CrdVUvQ7re-tqKTJLlIQQtSoUAgVeQALqPI8E4CGh65XdZu35KkUDDs8T4imklCFsoFm0sDL51clxyicNI3YlNa7c_UucVN7pesAsb0mee4Q_nlrWFERYN4daZABV-';
   assert.deepEqual(plain(await decodeLink(`#${v1}`)), plain(opened));
@@ -71,7 +74,7 @@ test('version 1 links keep opening as they did (frozen schema)', async () => {
     format: 'hydroviewer-view', version: 1, globes: [{ scenario: 'ssp245', year: 2025 }], focus: 0, selected: [], metric: 'pr',
     colormap: 'viridis', reverse: false, columnColormap: null, stipple: 'spread', stippleSize: 2.5, columnScale: 0.08,
     columnMultiplier: 1, thresholds: {}, ranges: {}, columnRanges: {}, view: { lon: 15, lat: 12, zoom: 1 }, spin: true,
-    background: null, blackCoastlines: false,
+    background: null, blackCoastlines: false, columnsByStatistic: false,
   });
   const pinned = createHash('sha256').update(JSON.stringify(COLORMAPS.slice(0, 49))).digest('hex');
   assert.equal(pinned, 'b94841e77bc46bce5f7597ff1e5f38770ab9e53840d5aabf95405b52356fdde0');
@@ -79,16 +82,19 @@ test('version 1 links keep opening as they did (frozen schema)', async () => {
 
 test("a detached globe's look travels in field 17, and links without one are as before", async () => {
   // Fails if a globe's own look is lost or bent in a link, if globes without one gain one, or if field 17 changed
-  // the links of views without detached globes (they must stay byte for byte what version 1 wrote before it).
+  // the links of views without detached globes (they must stay byte for byte what version 1 wrote before it). A look
+  // entry without its ninth value (columns by statistic, appended 2026-12-04) means off.
   assert.equal(
     await encodeLink(view),
     'v1=Jc0xC8IwFATg__Lm85mXNDZ2FcdOjiFDsVEKNYa0TtL_Lqlww_HBcd57WpasG0ugPVppG7CrdVUvQ7re-tqKTJLlIQQtSoUAgVeQALqPI8E4CGh65XdZu35KkUDDs8T4imklCFsoFm0sDL51clxyicNI3YlNa7c_UucVN7pesAsb0mee4Q_nlrWFERYN4daZABV-',
   );
-  const look = { colormap: 'magma', reverse: false, columnColormap: 'cool/17b', stipple: '', thresholds: {}, ranges: { cdd: [10.123456, 99] as [number, number] }, columnRanges: {} };
+  const look = { colormap: 'magma', reverse: false, columnColormap: 'cool/17b', columnsByStatistic: false, stipple: '', thresholds: {}, ranges: { cdd: [10.123456, 99] as [number, number] }, columnRanges: {} };
   const detached = { ...view, globes: [view.globes[0], { ...view.globes[1], look }] };
   const back = plain(await decodeLink(await encodeLink(detached)));
   assert.equal(back.globes[0].look, undefined);
   assert.deepEqual(back.globes[1].look, { ...look, ranges: { cdd: [10.12, 99] } });
+  const byStatistic = { ...view, globes: [view.globes[0], { ...view.globes[1], look: { ...look, columnsByStatistic: true } }] };
+  assert.equal(plain(await decodeLink(await encodeLink(byStatistic))).globes[1].look.columnsByStatistic, true);
 });
 
 test('a fragment that is not a view, from a newer version or damaged is told apart', async () => {

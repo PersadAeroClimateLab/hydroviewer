@@ -26,8 +26,8 @@ link's focused globe when the page was opened from one (`#v1=…`, see Saved vie
 `src/data/catalog.ts`) and then mounts `App` with it, its years and the link, whose view App then applies; if that fails the page shows only
 the error. More globes come from the tree chip's +. Each globe (`shared.globes`: `{ id, selection, node, year, look? }`, rules in
 `src/state/globes.ts`, tested in `tests/globes.test.ts`) has its own pick and year, and may have its own **look**
-(2026-12-01, `docs/llm/PER_GLOBE_LOOK_PLAN.md`, model B: `Look` = colormap, reverse, column colormap, stippled
-statistic, thresholds, color ranges and column ranges; `lookOf()`; dot size, column height, metric, background and
+(2026-12-01, `docs/llm/PER_GLOBE_LOOK_PLAN.md`, model B: `Look` = colormap, reverse, column colormap, columns by statistic,
+stippled statistic, thresholds, color ranges and column ranges; `lookOf()`; dot size, column height, metric, background and
 spin stay shared). The ◐ button on a globe's label **detaches** it (a copy of the shared look, and the globe is
 focused) or, pressed again, rejoins the shared look; `add()` copies a detached look. The colormap picker and the
 gear menu's look settings edit the focused globe's look (`edit` in `App.svelte`: its own, or the shared one; the menu
@@ -125,7 +125,11 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
     integer multiplier from − / + buttons, ×1–×10; 0 leaves dots only; both disabled with stippling off). Colored
     with the field at the dot's centre, through the surface's colormap or one of their own (`shared.columnColormap`,
     Column colors in the gear menu, "Same as map" = null; a second lookup table on the column material; while it
-    differs from the surface's, the legend adds a color bar for the columns), sides lit from the upper left. One instanced draw of every dot centre
+    differs from the surface's, the legend adds a color bar for the columns), sides lit from the upper left. **Color
+    columns by statistic** (gear menu switch under Column colors, part of the look, `columnsByStatistic`, off by
+    default, 2026-12-04): the columns take the stippled statistic's color instead (in the column colormap or the
+    map's, over the statistic's display range; the legend's column bar then shows the statistic, its moved range in
+    `columnRanges` by `<metric>/<statistic>`; the pictures' note says "colored by it"). One instanced draw of every dot centre
     (`dotCentres()`, the shader's layout; at most 41k at 1°); the vertex shader reads the statistic and collapses
     those below the threshold, so threshold, height and a year step only set uniforms or refill the texture. A new
     geometry per dot size (three fixes an instanced geometry's largest instance count when first drawn). The closest
@@ -250,7 +254,7 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
 The page starts on the colormap 213b (`defaultColormap` in `src/state/colormaps.svelte.ts`, viridis until 2026-12-03;
 links are unaffected, their colormap default being the frozen `COLORMAPS[0]`, viridis).
 
-Shared state (the look fields being the shared look) is `{ colormap, reverse, background, blackCoastlines, metric, insetLeft, insetTop, insetBottom, spin, trackball, globes, focus, selected, stipple, columnScale, columnMultiplier, columnColormap, stippleSize, thresholds, ranges, columnRanges }` (`src/state/shared.svelte.ts`; the colormap object itself, so viewports need no
+Shared state (the look fields being the shared look) is `{ colormap, reverse, background, blackCoastlines, metric, insetLeft, insetTop, insetBottom, spin, trackball, globes, focus, selected, stipple, columnScale, columnMultiplier, columnColormap, columnsByStatistic, stippleSize, thresholds, ranges, columnRanges }` (`src/state/shared.svelte.ts`; the colormap object itself, so viewports need no
 registry). Real data is in the same layout as the mock (the pipeline writes `catalog.json` and annual
 metrics from daily `pr`; model set decided 2026-11-19: 10 models in all four SSPs, at most 10
 members each, `docs/llm/DATA_VOLUME.md` §4b; built 2026-11-20 into `.../cmip6-full`, uploaded to R2 and read

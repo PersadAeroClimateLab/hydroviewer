@@ -155,6 +155,7 @@ pasted into an open tab applies on `hashchange`. See `CLAUDE.md` (Saved views).
 | 16 | background | `"rrggbb"` (hex, no `#`); appended 2026-11-30, so earlier links get the default | `null` (the theme's gradient) | no |
 | 17 | looks | detached globes' own looks: `[[globe position, colormap, reverse, columnColormap, stipple, thresholds, ranges, columnRanges], …]`, each encoded as fields 4–7 and 11–13 (which stay the shared look); appended 2026-12-01 (`PER_GLOBE_LOOK_PLAN.md`), so earlier links have no detached globe | `[]` | yes: positions in field 0, `COLORMAPS` |
 | 18 | blackCoastlines | `0` or `1`; appended 2026-12-04, so earlier links get the default | `0` (white coastlines) | yes: boolean |
+| 19 | columnsByStatistic | the shared look's, `0` or `1`; appended 2026-12-04. A detached look's is a ninth value at the end of its field 17 entry, left out when `0` (entries without it, all earlier ones, mean off). Moved column ranges while on are in field 13 (and a look's) by `"<metric>/<statistic>"` | `0` (columns colored by the field) | yes: boolean |
 
 Not in a link: the saved file's `format` and `dataset`, imported colormaps' points, panes open or closed, the legend's
 position.

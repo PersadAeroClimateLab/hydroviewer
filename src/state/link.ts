@@ -52,8 +52,10 @@ const V1: [keyof SavedView | 'looks', unknown][] = [
   ['background', null], // 'rrggbb' (no '#'); null: the theme's default. Appended 2026-11-30
   // The detached globes' own looks: [globe position, colormap, reverse, columnColormap, stipple, thresholds, ranges,
   // columnRanges] each, encoded as fields 4–7 and 11–13. Appended 2026-12-01; fields 4–7 and 11–13 are the shared look.
+  // Since 2026-12-04 an entry may end with a ninth value, its columnsByStatistic as field 19 (left out when 0).
   ['looks', []],
   ['blackCoastlines', 0], // 0 or 1. Appended 2026-12-04
+  ['columnsByStatistic', 0], // the shared look's: 0 or 1. Appended 2026-12-04
 ];
 
 // Rounding below what anyone sees: lon and lat to 0.01° (about 1 km), zoom to 0.001, slider values to 4 significant
@@ -90,9 +92,13 @@ function toV1(v: SavedView): unknown[] {
     spin: +v.spin,
     background: v.background?.slice(1) ?? null,
     blackCoastlines: +v.blackCoastlines,
+    columnsByStatistic: +v.columnsByStatistic,
     looks: v.globes.flatMap((g, i) =>
       g.look
-        ? [[i, colormapOut(g.look.colormap), +g.look.reverse, colormapOut(g.look.columnColormap), g.look.stipple, roundAll(g.look.thresholds), roundAll(g.look.ranges), roundAll(g.look.columnRanges)]]
+        ? [[
+            i, colormapOut(g.look.colormap), +g.look.reverse, colormapOut(g.look.columnColormap), g.look.stipple, roundAll(g.look.thresholds),
+            roundAll(g.look.ranges), roundAll(g.look.columnRanges), ...(g.look.columnsByStatistic ? [1] : []),
+          ]]
         : [],
     ),
   };
@@ -126,6 +132,7 @@ function fromV1(t: unknown[]): SavedView {
                 thresholds: (look[4] ?? {}) as Record<string, number>,
                 ranges: (look[5] ?? {}) as Record<string, [number, number]>,
                 columnRanges: (look[6] ?? {}) as Record<string, [number, number]>,
+                columnsByStatistic: look[7] === 1,
               },
             }
           : {}),
@@ -148,6 +155,7 @@ function fromV1(t: unknown[]): SavedView {
     spin: field(15) === 1,
     background: typeof field(16) === 'string' ? `#${field(16)}` : null,
     blackCoastlines: field(18) === 1,
+    columnsByStatistic: field(19) === 1,
   };
 }
 

@@ -19,10 +19,11 @@ export interface Look {
   colormap: Colormap;
   reverse: boolean;
   columnColormap: Colormap | null;
+  columnsByStatistic: boolean; // columns colored by the stippled statistic, not the field
   stipple: string;
   thresholds: Record<string, number>;
   ranges: Record<string, [number, number]>;
-  columnRanges: Record<string, [number, number]>;
+  columnRanges: Record<string, [number, number]>; // by metric id, or `<metric>/<statistic>` while by statistic
 }
 
 // A look of its own, so that changing one never changes the other (colormaps are replaced, never edited in place).
@@ -30,6 +31,7 @@ export const copyLook = (l: Look): Look => ({
   colormap: l.colormap,
   reverse: l.reverse,
   columnColormap: l.columnColormap,
+  columnsByStatistic: l.columnsByStatistic,
   stipple: l.stipple,
   thresholds: { ...l.thresholds },
   ranges: { ...l.ranges },

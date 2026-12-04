@@ -316,6 +316,7 @@
       background: shared.background,
       blackCoastlines: shared.blackCoastlines,
       columnColormap: shared.columnColormap,
+      columnsByStatistic: shared.columnsByStatistic,
       stipple: shared.stipple,
       stippleSize: shared.stippleSize,
       columnScale: shared.columnScale,
@@ -430,10 +431,13 @@
     if (!st) return undefined;
     const t = fmt(look.thresholds[`${m.id}/${st.id}`] ?? st.threshold, st.units);
     const columns = shared.columnScale > 0;
+    const colored = look.columnsByStatistic ? ', colored by it' : '';
     return {
       id: st.id,
+      statistic: st,
+      key: `${m.id}/${st.id}`,
       word: st.id[0].toUpperCase() + st.id.slice(1),
-      full: `Stippling: ${st.name.toLowerCase()}, dots where ≥ ${t}${columns ? `; columns: height ∝ value, tallest at ≥ ${fmt(st.range[1], st.units)}` : ''}.`,
+      full: `Stippling: ${st.name.toLowerCase()}, dots where ≥ ${t}${columns ? `; columns: height ∝ value${colored}, tallest at ≥ ${fmt(st.range[1], st.units)}` : ''}.`,
     };
   };
   // Under each globe (an experiment): every globe shows its own look's color bar below it, instead of the panel.
@@ -518,16 +522,16 @@
 </script>
 
 <!-- A color bar on the metric's display range, its color range moved on the bar itself; moved ranges kept by metric. -->
-{#snippet scale(title: string, colormap: Colormap, moved: Record<string, [number, number]>, label: string)}
+{#snippet scale(title: string, colormap: Colormap, moved: Record<string, [number, number]>, label: string, range: [number, number] = metric.range, key: string = metric.id)}
   <ColorScale
     {title}
     {colormap}
-    min={metric.range[0]}
-    max={metric.range[1]}
-    value={moved[metric.id] ?? metric.range}
+    min={range[0]}
+    max={range[1]}
+    value={moved[key] ?? range}
     {label}
-    onchange={(v) => (moved[metric.id] = v)}
-    onreset={moved[metric.id] ? () => delete moved[metric.id] : undefined}
+    onchange={(v) => (moved[key] = v)}
+    onreset={moved[key] ? () => delete moved[key] : undefined}
   />
 {/snippet}
 
@@ -552,7 +556,19 @@
       {/if}
     </div>
   {/if}
-  {#if s && shared.columnScale > 0 && own && own.id !== look.colormap.id}
+  {#if s && shared.columnScale > 0 && look.columnsByStatistic}
+    <!-- Colored by the statistic: its own bar on its display range, in the columns' colormap or the map's. -->
+    <div class="extra">
+      {@render scale(
+        `Column colors: ${s.statistic.name.toLowerCase()}, ${s.statistic.units}`,
+        own ?? shown(look),
+        look.columnRanges,
+        `Column ${label.toLowerCase()}`,
+        s.statistic.range,
+        s.key,
+      )}
+    </div>
+  {:else if s && shared.columnScale > 0 && own && own.id !== look.colormap.id}
     <div class="extra">
       {@render scale(`Column colors: ${metric.name.toLowerCase()}, ${metric.units}`, own, look.columnRanges, `Column ${label.toLowerCase()}`)}
     </div>
@@ -881,6 +897,16 @@
             onchange={(c) => (edit.columnColormap = c)}
           />
         </div>
+        <label class="setting switch">
+          Color columns by statistic
+          <input
+            type="checkbox"
+            role="switch"
+            checked={edit.columnsByStatistic}
+            disabled={!stipple}
+            onchange={(e) => (edit.columnsByStatistic = e.currentTarget.checked)}
+          />
+        </label>
         <button class="reset" onclick={resetPanels}>Reset legend and orientation positions</button>
         <div class="rule"></div>
         <div class="setting background">

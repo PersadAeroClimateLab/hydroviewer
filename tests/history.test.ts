@@ -13,6 +13,7 @@ const entry = (over: Partial<Entry> = {}): Entry => ({
   background: null,
   blackCoastlines: false,
   columnColormap: null,
+  columnsByStatistic: false,
   stipple: 'spread',
   stippleSize: 2.5,
   columnScale: 0.08,
@@ -68,6 +69,7 @@ test('the tooltip names the change', () => {
   assert.equal(describe(a, entry({ globes: [globe(0), globe(1)], focus: 1 })), 'adding a globe');
   assert.equal(describe(a, entry({ ranges: { pr: [0, 5] }, background: '#000000' })), 'background and color range');
   assert.equal(describe(a, entry({ blackCoastlines: true })), 'coastlines');
+  assert.equal(describe(a, entry({ columnsByStatistic: true })), 'column colors');
   assert.equal(describe(a, entry({ metric: 'cdd', stipple: '', stippleSize: 4 })), '3 changes');
   assert.equal(describe(entry({ globes: [globe(0), globe(1)] }), entry({ globes: [globe(0), globe(1)], focus: 1, selected: [1] })), 'selection');
 });

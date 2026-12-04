@@ -10,7 +10,7 @@ const viridis = map('viridis');
 const builtIn = [viridis, map('cool/17b', '17b')];
 const run = (scenario: string, model: string, members: string[]) => ({ scenario, model, institution: 'X', members, maps: members, store: '', ensemble: '', series: 0 });
 const defaults: Settings = {
-  metric: 'pr', colormap: viridis, reverse: false, background: null, blackCoastlines: false, columnColormap: null, stipple: 'spread', stippleSize: 2.5,
+  metric: 'pr', colormap: viridis, reverse: false, background: null, blackCoastlines: false, columnColormap: null, columnsByStatistic: false, stipple: 'spread', stippleSize: 2.5,
   columnScale: 0.08, columnMultiplier: 1, thresholds: {}, ranges: {}, columnRanges: {}, spin: true,
 };
 const ctx: RestoreContext = {
@@ -50,6 +50,7 @@ test('a saved view opens as it was saved', () => {
     background: '#203040',
     blackCoastlines: true,
     columnColormap: builtIn[1],
+    columnsByStatistic: true,
     stipple: '',
     stippleSize: 4,
     columnScale: 0.12,
@@ -133,7 +134,7 @@ test('a detached globe keeps its own look, checked like the shared one', () => {
   // follow the shared look), or if an unusable part of a globe's look is applied instead of falling back to the
   // shared look's with a warning.
   // The shared look differs from the defaults, so a fallback to the defaults instead of the shared look shows.
-  const own = { colormap: viridis, reverse: true, columnColormap: null, stipple: '', thresholds: { 'pr/spread': 1 }, ranges: { pr: [2, 6] as [number, number] }, columnRanges: {} };
+  const own = { colormap: viridis, reverse: true, columnColormap: null, columnsByStatistic: true, stipple: '', thresholds: { 'pr/spread': 1 }, ranges: { pr: [2, 6] as [number, number] }, columnRanges: {} };
   const state = {
     ...defaults,
     colormap: builtIn[1],
