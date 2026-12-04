@@ -13,6 +13,7 @@
     "@observablehq/plot": "0.6.17",
     "gifenc": "1.0.3",
     "html-to-image": "1.11.13",
+    "lean-qr": "2.7.4",
     "mp4-muxer": "5.2.2",
     "three": "0.186.1",
     "zarrita": "0.7.5"

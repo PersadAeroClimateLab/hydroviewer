@@ -15,6 +15,7 @@
   import MetricPane from './ui/MetricPane.svelte';
   import About from './ui/About.svelte';
   import StatInfo, { HOW } from './ui/StatInfo.svelte';
+  import QrLink from './ui/QrLink.svelte';
   import CameraMenu from './ui/CameraMenu.svelte';
   import ColorPicker from './ui/ColorPicker.svelte';
   import ColormapPicker from './ui/ColormapPicker.svelte';
@@ -139,7 +140,7 @@
   narrow.addEventListener('change', () => (wide = !narrow.matches));
   // The top row has room for every tool from 1060 px (with the metric pane and tree chip beside them; measured
   // 2026-12-04 with undo and redo, the row was already past the edge below ~990 px without them); below it undo, redo,
-  // Copy link, the camera and Turn north up move into the gear menu.
+  // Copy link, the QR code, the camera and Turn north up move into the gear menu.
   const compact = matchMedia('(max-width: 1059px)');
   let roomy = $state(!compact.matches);
   compact.addEventListener('change', () => (roomy = !compact.matches));
@@ -224,14 +225,18 @@
     download(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }), `hydroviewer-view-${metric.id}-${focus.year}.json`);
   };
   // A link to this view (src/state/link.ts): this page's address without its query (a link names no bucket) and the
-  // view as its fragment. Imported colormaps go by name only.
+  // view as its fragment, and the imported colormaps it names (by name only, so others lack them).
+  const viewLink = async () => {
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = await encodeLink(save($state.snapshot(shared), await currentView()));
+    const imported = [...new Set(looks().flatMap((l) => [l.colormap, l.columnColormap]).filter((c) => c?.id.startsWith('import:')).map((c) => `"${c!.name}"`))];
+    return { href: url.href, imported };
+  };
   const copyLink = async () => {
     try {
-      const url = new URL(location.href);
-      url.search = '';
-      url.hash = await encodeLink(save($state.snapshot(shared), await currentView()));
-      await copy(url.href);
-      const imported = [...new Set(looks().flatMap((l) => [l.colormap, l.columnColormap]).filter((c) => c?.id.startsWith('import:')).map((c) => `"${c!.name}"`))];
+      const { href, imported } = await viewLink();
+      await copy(href);
       say(
         imported.length
           ? `Link copied. It names your imported colormap ${imported.join(' and ')}: others get the default colors unless they import it too.`
@@ -239,6 +244,18 @@
       );
     } catch (e) {
       say(`Could not copy the link: ${e instanceof Error ? e.message : e}`, true);
+    }
+  };
+  // The link as a QR code, for a phone in front of a kiosk. Only on a public https page: a developer's page (localhost,
+  // a private address, plain http) has an address no phone can open, so the window says so instead.
+  let qr: ReturnType<typeof QrLink>;
+  const local = location.protocol !== 'https:' || /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\]$)|\.local$/.test(location.hostname);
+  const showQr = async () => {
+    try {
+      const { href, imported } = await viewLink();
+      await qr.show(local ? undefined : href, imported);
+    } catch (e) {
+      say(`Could not make the QR code: ${e instanceof Error ? e.message : e}`, true);
     }
   };
   // A view link: the one the page opened with, and any pasted into this tab later (only the fragment changes).
@@ -482,6 +499,7 @@
     { label: undoLabel, note: keys.undo, run: () => travel(undo), disabled: !history.past.length || shooting },
     { label: redoLabel, note: keys.redo, run: () => travel(redo), disabled: !history.future.length || shooting },
     { label: 'Copy link', note: 'A link to this view', run: copyLink },
+    { label: 'QR code', note: 'Open this view on a phone', run: showQr },
     { label: 'Picture (PNG)', note: 'The globes as they are now', run: savePicture, disabled: shooting },
     { label: 'Rotation (GIF)', note: `One full turn, a ${GIF.seconds} s loop`, run: saveGif, disabled: shooting },
     ...sizes.map((size) => ({
@@ -728,6 +746,14 @@
             />
           </svg>
         </button>
+        <button class="tool" aria-label="Show a QR code of the link to this view" title="Show a QR code of the link to this view" onclick={showQr}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <g fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" />
+            </g>
+            <g fill="currentColor"><rect x="14" y="14" width="3" height="3" /><rect x="18" y="18" width="3" height="3" /><rect x="14" y="19" width="2" height="2" /><rect x="19" y="14" width="2" height="2" /></g>
+          </svg>
+        </button>
         <CameraMenu busy={shooting} {sizes} onPicture={savePicture} onGif={saveGif} onVideo={saveRotation} />
         <button
           class="tool"
@@ -906,6 +932,7 @@
 
     <About mock={catalog.mock ?? false} bind:this={about} />
     <StatInfo bind:this={statInfo} />
+    <QrLink bind:this={qr} />
 
     {#if notice}
       <div data-no-shot class="panel notice" class:error={notice.error} role="status">{notice.text}</div>
