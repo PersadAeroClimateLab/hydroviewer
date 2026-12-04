@@ -348,7 +348,7 @@ Done since, all merged into `main` (open points noted per phase):
     timeline (`notes`, `screenshot()`'s 4th argument), one line per look. Open: whether to keep it, and whether the
     GIF gets the notes too. With the interface enlarged (size above ×1), the bars under the globes have text 40% of its
     enlarged size, e.g. 9.6 px on screen at ×2 (asked for; the panel keeps its size); the bar, thumbs and stippling
-    icon keep the enlarged size. Their color bar is shorter than the panel's (98 px, not 200).
+    icon keep the enlarged size. Their color bar is shorter than the panel's (98 px, not 200). Changed in phase 21.
 18. **Rotation MP4** (2026-12-04, branch `mp4-export`, `docs/llm/MP4_EXPORT_PLAN.md`): a third camera entry, the GIF's
     turn as an H.264 MP4 (`src/ui/rotationVideo.ts`): fitted inside 1920 x 1080 in the page's shape (sides even), 60 fps,
     12 s, 720 frames 0.5° apart, 12 Mbit/s, the browser's `VideoEncoder` (H.264 High 4.2) and mp4-muxer (index at the
@@ -378,16 +378,21 @@ Done since, all merged into `main` (open points noted per phase):
     shows (`src/state/history.ts`), recorded once a change has settled for 500 ms; tooltips name the change. Decided:
     no camera undo, redo yes, 50 steps, tooltips yes. On the way: the top row needs 1060 px with them, and already ran
     past the page's edge below ~990 px without them, so the `compact` breakpoint moved from 840 to 1060 px.
+21. **Legend and orientation-symbol fixes** (2026-12-04, branch `legend-tweaks`; the loose ends of phase 17 and three
+    requests): in both legends, the panel and the bars under the globes, the stippling line ("Spread of 10 models ≥ 1
+    mm/day · columns ∝ value", asked: it stuck out) is now its symbol and one word, "Spread" or "Agreement" (from the
+    statistic's id), with the full description on hover; the PNG still writes it in full under the timeline, in both
+    legend modes. The symbol is sized in em, so under the globes it shrinks with the smaller text. Under the globes each bar is as wide as its title (at least 98 px), so the
+    title stays on one line where the cell has room, and their text
+    eases from 12 px on screen at ×1 to 9.6 px at ×2 (`12px × (1.2 − 0.2 ui) / ui`, `--ui` on the bar; it jumped
+    from 12 to 5.3 px at ×1.1). The timeline keeps clear of the orientation symbol in the bottom right corner (it
+    covered the timeline's end, and its ▶ on phones and at 900 px): centred at most 960 px wide where there is room,
+    otherwise narrower and moved left by a right margin (`--beside`, the symbol's 102 px and a 12 px gap); a phone's
+    timeline is 252 px wide at 390 px. Checked at 390, 900, 1100, 1440 and 1920 px, and at ×1.1 and ×2 (×2 on a
+    2400 px screen: below 2 × 1060 px the top row and timeline run past the page's edge, as documented).
 
 Next (candidates, not chosen yet):
 
-- **Next: small fixes left from phase 17** (noted 2026-12-03, to do after the MP4 export, phase 18):
-  - the per-globe bar's title wraps ("Precipitation," / "mm/day") at Interface size ×1, since the bars got shorter;
-  - the orientation symbol's default spot overlaps the timeline's right end by ~4 px at 1440 px wide (more on
-    narrower screens);
-  - the stippling dots icon under the globes keeps its enlarged size next to the 40% text;
-  - the text under the globes jumps from 12 px to ~5 px on screen between Interface size ×1 and ×1.1 (the 40% applies
-    at once above ×1).
 - Issues found by a one-off profile of the production build against R2 (2026-11-30), less the phone toolbar fixed
   in phase 12: no message without WebGL 2, landscape phones get the desktop layout, the legend covers
   small phones' globes. Startup is ~0.58 MB, a year step ~183 kB per globe; CPU and memory are not constraints.

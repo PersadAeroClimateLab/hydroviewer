@@ -33,7 +33,7 @@ focused) or, pressed again, rejoins the shared look; `add()` copies a detached l
 gear menu's look settings edit the focused globe's look (`edit` in `App.svelte`: its own, or the shared one; the menu
 says which while any globe is detached). While any is detached the labels show the globes' numbers and the legend
 has a row per look: the shared one with the globes that follow it, then each detached globe's, each row with its own
-color bar, range thumbs and stippling text; each globe has its own lookup tables in `createGlobe()`; `App` keeps a dataset per node key
+color bar, range thumbs and stippling word; each globe has its own lookup tables in `createGlobe()`; `App` keeps a dataset per node key
 (`openNode`, each store and node opened once, shared by globes on one node) and sets the globe's `node` once loaded,
 on which it reloads; a newer pick wins over a slow load, and a failure shows a notice. The **focus** (`shared.focus`)
 is the globe the data tree edits, whose dataset the metric pane, legend and PNG export use and whose series the
@@ -107,7 +107,8 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   the multi-model mean, on the side of the majority's sign of change from each run's 1961–1990 mean, 0.5–1,
   threshold 0.8) and spread (standard deviation of that change; display range per metric in `METRICS`, threshold
   half of it). A member shows its ensemble's statistics. The gear menu picks which statistic is stippled, or off
-  (`shared.stipple`, default spread); the legend explains it. A Threshold slider in the gear menu
+  (`shared.stipple`, default spread); the legends name it with its symbol and one word ("Spread", "Agreement", in full on
+  hover; a whole line until 2026-12-04), and the PNG explains it in full under the timeline. A Threshold slider in the gear menu
   moves the stipple threshold between the statistic's `actual_range` (min and max over all years, written by prep,
   so the browser reads no extra data); moved values live in `shared.thresholds` by `<metric>/<statistic>`, and the
   globe only sets a uniform. Per globe (`createGlobe()`):
@@ -152,7 +153,8 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   viewport units (zoomed too) are divided by `--zoom`, set on the HUD (`calc(100dvh / var(--zoom, 1) - 80px)`).
 - **Orientation symbol** (`src/ui/Gnomon.svelte`, 2026-12-03): a small wireframe globe turned like the globes
   (equator, prime meridian, N arrow, the facing point's lat/lon), from the stage's `onTurn` (4th argument of
-  `globeStage()`). Floating: at first in the page's bottom right corner beside the timeline's foot, dragged (or moved
+  `globeStage()`). Floating: at first in the page's bottom right corner beside the timeline's foot (the timeline
+  keeps clear of that spot: narrower and moved left where centring would reach under it, `--beside` on `.time`), dragged (or moved
   with arrow keys while focused) like the legend, its offset in localStorage (`hydroviewer.gnomon`; the gear menu's
   Reset legend and orientation positions, and an interface size change, reset both); a click without a drag, or Enter
   or Space, turns north up (trackball on). In the PNG,
