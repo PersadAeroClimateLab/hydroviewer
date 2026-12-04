@@ -32,6 +32,7 @@ rendered in the browser with JavaScript: three.js for maps and globes, Observabl
 | Browser Zarr reader | zarrita.js 0.7.5 | Decided, verified | Reads v2/v3 over HTTP. Its WASM codecs (blosc, lz4, zstd) are lazy chunks our gzip data never loads. |
 | Page screenshot | html-to-image 1.11.13 | Decided 2026-11-19 | The camera button's picture (globes with labels, legend, timeline; not the tree, metric pane or tools). No browser API screenshots a page, and drawing the legend and the timeline's SVG again by hand (~200 lines, kept in step with every UI change) was the alternative. It renders the DOM through the browser (SVG foreignObject), so the picture matches the screen; ~8 kB gzipped, loaded only on the first click. It cannot copy styled pseudo-elements such as range-slider thumbs, so those are left out of the picture. |
 | MP4 muxing | mp4-muxer 5.2.2 | Decided 2026-12-04 | The camera's rotation MP4 (phase 18). The browser encodes H.264 itself (WebCodecs `VideoEncoder`) but has no MP4 writer; mp4-muxer (MIT, 9 kB gzipped, loaded on click) writes one video track with the index at the front. Deprecated by its author for Mediabunny (MPL-2.0, 54 kB gzipped); MP4 boxes do not change and we use one constant-rate track, so it is enough. Our own muxer (~150-200 lines) would be hard to check against QuickTime and PowerPoint here. Scope and measurements: `docs/llm/MP4_EXPORT_PLAN.md`. |
+| QR codes | lean-qr 2.7.4 | Decided 2026-12-04 | The view link as a QR code, for a phone in front of a kiosk (phase 22). Browsers have no QR encoder; lean-qr (MIT, no dependencies, about 7 kB, loaded on click) with its SVG path helper. The full build, not `lean-qr/nano`: nano marks every code UTF-8 with an ECI header (OpenCV's reader warns on it), the full build encodes a link as plain bytes. Our own encoder (Reed–Solomon, masks, version tables, 400–600 lines) would gain nothing. |
 | GIF encoding | gifenc 1.0.3 | Decided 2026-11-30 | The camera's rotation GIF (phase 11). Browsers have no GIF encoder; gifenc (MIT, 9 KB, no dependencies, no network) quantizes to one palette and LZW-encodes frame by frame, loaded only on click. Writing our own (median cut plus LZW, about 250 lines) would gain nothing. Measured: under a second to encode 120 frames of 800 px. |
 | Bucket | Cloudflare R2, public, CORS | Planned, verified with a temporary bucket | Behaves like the emulator. |
 | trame / ParaView | **Removed** (2026-11-17) | Decided | Previously an optional iframe viewport backed by a Python VTK server, then a dev tool. Dropped to keep one renderer: no mirrored scenes, no server, no Python outside prep. Custom colormaps also need it gone (an iframe only takes initial state through its URL). Last version with it: merge `6506c10`, tag `grid-trame-archive`. |
@@ -390,6 +391,15 @@ Done since, all merged into `main` (open points noted per phase):
     otherwise narrower and moved left by a right margin (`--beside`, the symbol's 102 px and a 12 px gap); a phone's
     timeline is 252 px wide at 390 px. Checked at 390, 900, 1100, 1440 and 1920 px, and at ×1.1 and ×2 (×2 on a
     2400 px screen: below 2 × 1060 px the top row and timeline run past the page's edge, as documented).
+22. **QR code of the view link** (2026-12-04, branch `qr-link`): a button right of Copy link (in the gear menu below
+    1060 px) opens a dialog with the link (`viewLink()`, shared with Copy link) as a QR code, error correction M,
+    black on white with a four-module margin whatever the theme (`src/ui/QrLink.svelte`, lean-qr). For a phone to
+    pick up a kiosk's view. Decided: on a developer's page (not https, or localhost or a private address) no code
+    is made and the dialog says it is a developer version; links with more than three globes open with three on a
+    phone ("Only 3 globes fit here", accepted); imported colormaps in use are named with a warning, as Copy link
+    does. Links are at most ~440 characters with the Pages URL (`VIEW_LINKS.md`), a 37 × 37 code for a typical view.
+    The top row still has a 49 px gap between the tree chip and the tools at 1060 px. Checked: the code in a
+    screenshot decodes to the link (OpenCV); not yet scanned with a phone.
 
 Next (candidates, not chosen yet):
 

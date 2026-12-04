@@ -142,7 +142,7 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   its own (`mark()`), not the chart.
 - **Smaller screens** (below 1060 px since 2026-12-04, 840 before; `roomy` in `App.svelte`, a breakpoint of its own:
   the desktop top row of pane, tree chip and tools needs 1060 px with undo and redo, and already ran past the edge
-  below ~990 px without them): undo, redo, Copy link, the camera's pictures and Turn north up leave the top row for
+  below ~990 px without them): undo, redo, Copy link, the QR code, the camera's pictures and Turn north up leave the top row for
   the gear menu (`actions` on `SettingsMenu`), leaving Spin, the colormap and the gear;
   the closed metric pane's chip shrinks (the metric's name elided), so 320 px phones keep the gear and the
   timeline's ▶.
@@ -172,8 +172,13 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   and redo assign the snapshot back, keeping globe ids and nodes, so nothing reloads; a new change drops the redo
   steps. Opening a saved view or a pasted link is a step, the link the page opened with is not. Tooltips name the
   change ("Undo adding a globe", `describe()`); Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z and Ctrl+Y, except in text fields.
-- **Copy link** (top right, left of the camera): copies a link to the view (Saved views below) and says so in a
+- **Copy link** (top right, left of the QR button): copies a link to the view (Saved views below) and says so in a
   notice (naming any imported colormap in use, which others must import themselves).
+- **QR code** (right of Copy link, left of the camera; `src/ui/QrLink.svelte`, 2026-12-04, `DEV_PLAN.md` phase 22):
+  a dialog with the same link (`viewLink()`) as a QR code (lean-qr, loaded on click; error correction M, black on
+  white whatever the theme), so a phone can pick up a kiosk's view, with the imported-colormap warning. On a
+  developer's page (not https, or localhost or a private address) it makes no code and says it is a developer
+  version, so the browser tool's `http://web:5173` shows only that.
 - **Camera** (top right, left of Turn north up and the Spin switch; a menu, `src/ui/CameraMenu.svelte`): **Picture (PNG)** saves a PNG (`hydroviewer-<metric>-<year>.png`, 2× pixels) of the
   globes with their labels, the legend and the timeline under a heading ("Hydroviewer · Precipitation, mm/day"),
   without the tree, metric pane, tools, menus, notices, × buttons and the color range's thumbs (all marked `data-no-shot`) or the
@@ -282,7 +287,7 @@ panels, URL-hash sync). The last version with all of it is merge `6506c10` on `m
 - Vite + TypeScript, Svelte 5 (plain Svelte, not SvelteKit)
 - three.js for maps and globes, Observable Plot for charts
 - zarrita.js reading Zarr v3 (`bytes` + `gzip` only) over HTTP
-- html-to-image for the camera's pictures, gifenc for its GIF and mp4-muxer for its MP4 only (all loaded on click; reasons in the plan's stack table)
+- html-to-image for the camera's pictures, gifenc for its GIF, mp4-muxer for its MP4 and lean-qr for the link's QR code only (all loaded on click; reasons in the plan's stack table)
 - Docker Compose for dev (`node:22-alpine`, Vite on port 5173, bind-mounted source); Python only in `prep/`
 
 ## Commands
