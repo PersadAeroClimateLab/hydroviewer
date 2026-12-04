@@ -210,6 +210,11 @@ Done since, all merged into `main` (open points noted per phase):
    for XML or JSON exports from her: `YGB_Ynot.txt`, `YGB_LL21points.txt` and `8_5g2Uniform.txt` (hue, chroma,
    lightness columns in a convention that does not reproduce their PNGs) and `17f.xml` (unlike its PNG);
    `8_30T101.txt` is a copy of `8_30T1.xml`. Credited in About. `tests/colormaps.test.ts` checks every built-in file.
+   Four more (2026-12-04, branch `new-colormaps`, ParaView XML from the user, converted the same way and not kept):
+   `structured/3w_GreBroBlu`, `3wggb`, `BlGr410`, `BlGr510`, in `structured` beside their namesakes (3Wbgy,
+   BlGyR661); appended to `COLORMAPS`, so no link version change. `3w_GreBroBlu`'s points ran from x = 0.033 to
+   0.967 and were stretched to 0..1 (as ParaView applies a preset over the data range); a fifth file, `BlGyR661.xml`,
+   was the built-in point for point and was skipped (internal names again "gray5" and "Customer Colormap").
    Reverse toggle (2026-11-30, branch `reverse-colormap`; many of her maps run light to dark, the opposite of
    viridis): a "Reverse colormap" switch at the top of the gear menu (`shared.reverse`) mirrors the map's colormap
    (`reversed()`: x → 1 − x with the point order reversed, so a hard step's two colors keep their sides) wherever
