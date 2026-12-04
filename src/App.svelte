@@ -6,6 +6,7 @@
   import { createTree } from './data/tree';
   import { addImported, colormaps, defaultColormap, findColormap, importColormaps, removeColormap } from './state/colormaps.svelte';
   import { add, copyLook, focused, MAX_GLOBES, pick, remove, timed, type Globe, type Look } from './state/globes';
+  import { describe, empty, key, record, redo, undo, type Entry } from './state/history';
   import { COLUMN_MULTIPLIER, COLUMN_SCALE, DEFAULTS, STIPPLE_SIZE, shared } from './state/shared.svelte';
   import { decodeLink, encodeLink } from './state/link';
   import { isSavedView, restore, save, type SavedView, type View } from './state/snapshot';
@@ -135,9 +136,10 @@
   const addGlobe = () => Object.assign(shared, add(shared, max));
   const removeGlobe = (id: number) => Object.assign(shared, remove(shared, id));
   narrow.addEventListener('change', () => (wide = !narrow.matches));
-  // The top row has room for every tool from about 840 px (with the metric pane and tree chip beside them); below
-  // it Copy link, the camera and Turn north up move into the gear menu.
-  const compact = matchMedia('(max-width: 840px)');
+  // The top row has room for every tool from 1060 px (with the metric pane and tree chip beside them; measured
+  // 2026-12-04 with undo and redo, the row was already past the edge below ~990 px without them); below it undo, redo,
+  // Copy link, the camera and Turn north up move into the gear menu.
+  const compact = matchMedia('(max-width: 1059px)');
   let roomy = $state(!compact.matches);
   compact.addEventListener('change', () => (roomy = !compact.matches));
   let paneOpen = $state(!narrow.matches);
@@ -146,7 +148,7 @@
   // labels are drawn `ui` times larger with CSS `zoom`; the globes' canvas is not zoomed, so it keeps its full
   // resolution. A setting of the device, kept in this browser, not in saved views or links. The breakpoints (`narrow`,
   // `compact`, the CSS media queries) stay on the screen's width, so a size above 1 is meant for screens wider than
-  // 840 px times it.
+  // 1060 px times it.
   const UI_SCALE = { min: 1, max: 2, step: 0.1 };
   const UI_KEY = 'hydroviewer.uiScale';
   let ui = $state((() => {
@@ -283,6 +285,74 @@
     if (isSavedView(json)) openView(file.name, json);
     else importFile(file);
   };
+  // Undo and redo (src/state/history.ts, docs/llm/UNDO_PLAN.md): a change is recorded once nothing has changed for
+  // SETTLE ms, so a slider's drag, a range thumb or quick year steps are one step. The first state seen (after a link's
+  // view is applied on mount, so opening a link is not a step) is where the history starts. Restoring keeps the globes'
+  // ids and loaded nodes, so the stage keeps its globes and nothing reloads.
+  const SETTLE = 500;
+  const entry = (): Entry =>
+    $state.snapshot({
+      metric: shared.metric,
+      colormap: shared.colormap,
+      reverse: shared.reverse,
+      background: shared.background,
+      columnColormap: shared.columnColormap,
+      stipple: shared.stipple,
+      stippleSize: shared.stippleSize,
+      columnScale: shared.columnScale,
+      columnMultiplier: shared.columnMultiplier,
+      thresholds: shared.thresholds,
+      ranges: shared.ranges,
+      columnRanges: shared.columnRanges,
+      globes: shared.globes,
+      focus: shared.focus,
+      selected: shared.selected,
+    });
+  let history = $state.raw(empty());
+  let settled: Entry | undefined; // the state shown, as last recorded
+  let settledKey = '';
+  let pending: Entry | undefined; // a change not settled yet
+  let timer = 0;
+  const settle = () => {
+    clearTimeout(timer);
+    if (!pending || !settled) return;
+    history = record(history, settled);
+    [settled, settledKey, pending] = [pending, key(pending), undefined];
+  };
+  $effect(() => {
+    const now = entry();
+    const k = key(now);
+    if (!settled) return void ([settled, settledKey] = [now, k]);
+    clearTimeout(timer);
+    pending = k === settledKey ? undefined : now; // back where it was (a thumb dragged back): nothing to record
+    if (pending) timer = setTimeout(settle, SETTLE);
+  });
+  const travel = (go: typeof undo) => {
+    if (shooting) return;
+    settle(); // a change still settling is undone first
+    const r = settled && go(history, settled);
+    if (!r) return;
+    [history, settled, settledKey] = [r.history, r.state, key(r.state)];
+    Object.assign(shared, structuredClone(r.state));
+  };
+  const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+  const keys = { undo: mac ? '⌘Z' : 'Ctrl+Z', redo: mac ? '⇧⌘Z' : 'Ctrl+Y' };
+  // Named by what they change back or again (`settled` changes only with `history`).
+  const undoLabel = $derived(history.past.length && settled ? `Undo ${describe(history.past.at(-1)!, settled)}` : 'Undo');
+  const redoLabel = $derived(history.future.length && settled ? `Redo ${describe(settled, history.future[0])}` : 'Redo');
+  // Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z and Ctrl+Y, except while typing, where the field keeps the browser's own undo.
+  const typing = (t: EventTarget | null) =>
+    (t instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'button'].includes(t.type)) ||
+    t instanceof HTMLTextAreaElement ||
+    (t instanceof HTMLElement && t.isContentEditable);
+  const undoKeys = (e: KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || typing(e.target)) return;
+    const k = e.key.toLowerCase();
+    if (k === 'z') travel(e.shiftKey ? redo : undo);
+    else if (k === 'y' && !e.shiftKey) travel(redo);
+    else return;
+    e.preventDefault();
+  };
   // The stage's own color (light or dark theme) for the color input while no background is picked; the input needs
   // '#rrggbb', which the theme's values are.
   const themeBackground = () => getComputedStyle(document.documentElement).getPropertyValue('--stage-inner').trim();
@@ -403,6 +473,8 @@
   onMount(() => void videoSizes().then((s) => (sizes = s)));
   // The tools that leave the top row on smaller screens (`roomy`), as gear menu entries.
   const compactActions = $derived([
+    { label: undoLabel, note: keys.undo, run: () => travel(undo), disabled: !history.past.length || shooting },
+    { label: redoLabel, note: keys.redo, run: () => travel(redo), disabled: !history.future.length || shooting },
     { label: 'Copy link', note: 'A link to this view', run: copyLink },
     { label: 'Picture (PNG)', note: 'The globes as they are now', run: savePicture, disabled: shooting },
     { label: 'Rotation (GIF)', note: `One full turn, a ${GIF.seconds} s loop`, run: saveGif, disabled: shooting },
@@ -472,7 +544,7 @@
   </button>
 {/snippet}
 
-<svelte:window onhashchange={linkChanged} />
+<svelte:window onhashchange={linkChanged} onkeydown={undoKeys} />
 
 <main
   bind:this={main}
@@ -591,6 +663,42 @@
 
     <section class="panel tools" data-no-shot>
       {#if roomy}
+        <button
+          class="tool"
+          aria-label={undoLabel}
+          title={`${undoLabel} (${keys.undo})`}
+          disabled={!history.past.length || shooting}
+          onclick={() => travel(undo)}
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"
+            />
+          </svg>
+        </button>
+        <button
+          class="tool"
+          aria-label={redoLabel}
+          title={`${redoLabel} (${keys.redo})`}
+          disabled={!history.future.length || shooting}
+          onclick={() => travel(redo)}
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"
+            />
+          </svg>
+        </button>
         <button class="tool" aria-label="Copy a link to this view" title="Copy a link to this view" onclick={copyLink}>
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <path
@@ -950,7 +1058,7 @@
   }
   .tool:disabled {
     opacity: 0.4;
-    cursor: progress;
+    cursor: default;
   }
   .switch {
     display: flex;

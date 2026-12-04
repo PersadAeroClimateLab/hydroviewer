@@ -373,6 +373,11 @@ Done since, all merged into `main` (open points noted per phase):
     gear-menu entries. Measured here (1440 x 900 window, one globe, software OpenH264): 2920 x 2160, 720 frames,
     42.3 MB (28 Mbit/s used), 491 s; sharp text and globes, coastlines thinner (1 px lines at 2.7 picture pixels per
     CSS px).
+20. **Undo and redo** (2026-12-04, branch `undo`, `docs/llm/UNDO_PLAN.md`): two buttons first in the top row (on smaller
+    screens in the gear menu) and Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z, Ctrl+Y: 50 steps of whole snapshots of what the viewer
+    shows (`src/state/history.ts`), recorded once a change has settled for 500 ms; tooltips name the change. Decided:
+    no camera undo, redo yes, 50 steps, tooltips yes. On the way: the top row needs 1060 px with them, and already ran
+    past the page's edge below ~990 px without them, so the `compact` breakpoint moved from 840 to 1060 px.
 
 Next (candidates, not chosen yet):
 

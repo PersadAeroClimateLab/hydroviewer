@@ -136,9 +136,10 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   (the focused globe's `selection.member`, also one without maps) is drawn in the accent color, and the line nearest the pointer
   (within 6 px at its year) in the text color, named with its value top right; both are an SVG overlay redrawn on
   its own (`mark()`), not the chart.
-- **Smaller screens** (up to 840 px, `roomy` in `App.svelte`, a breakpoint of its own: the desktop top row of pane,
-  tree chip and tools overflows below about 830 px): Copy link, the camera's two pictures and Turn north up leave
-  the top row for the top of the gear menu (`actions` on `SettingsMenu`), leaving Spin, the colormap and the gear;
+- **Smaller screens** (below 1060 px since 2026-12-04, 840 before; `roomy` in `App.svelte`, a breakpoint of its own:
+  the desktop top row of pane, tree chip and tools needs 1060 px with undo and redo, and already ran past the edge
+  below ~990 px without them): undo, redo, Copy link, the camera's pictures and Turn north up leave the top row for
+  the gear menu (`actions` on `SettingsMenu`), leaving Spin, the colormap and the gear;
   the closed metric pane's chip shrinks (the metric's name elided), so 320 px phones keep the gear and the
   timeline's ▶.
 - **Interface size** (a gear-menu slider, ×1 to ×2 in steps of 0.1, `DEV_PLAN.md` phase 15; a switch to ×1.6 until
@@ -158,6 +159,14 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   hidden while the GIF is made. Its SVG is styled with attributes and `currentColor`, not the stylesheet:
   html-to-image copies an `<svg>` whole (`cloneNode(true)`), so only the `<svg>` gets its computed style (the N arrow
   is a second `<svg>` for the accent color). The same holds for any SVG a picture should show.
+- **Undo and redo** (top right, the first two tools; `src/state/history.ts`, tested in `tests/history.test.ts`,
+  `docs/llm/UNDO_PLAN.md`, 2026-12-04): up to 50 steps back through what the viewer shows: the shared state less the
+  insets, `spin` and `trackball` (and not the camera, the panes, positions, interface size or imported colormaps).
+  An `$effect` in `App.svelte` snapshots that part of `shared` and records it once nothing has changed for 500 ms
+  (`SETTLE`), so a drag or quick year steps are one step; a globe's `node` arriving is not a change (`key()`). Undo
+  and redo assign the snapshot back, keeping globe ids and nodes, so nothing reloads; a new change drops the redo
+  steps. Opening a saved view or a pasted link is a step, the link the page opened with is not. Tooltips name the
+  change ("Undo adding a globe", `describe()`); Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z and Ctrl+Y, except in text fields.
 - **Copy link** (top right, left of the camera): copies a link to the view (Saved views below) and says so in a
   notice (naming any imported colormap in use, which others must import themselves).
 - **Camera** (top right, left of Turn north up and the Spin switch; a menu, `src/ui/CameraMenu.svelte`): **Picture (PNG)** saves a PNG (`hydroviewer-<metric>-<year>.png`, 2× pixels) of the
@@ -277,7 +286,7 @@ panels, URL-hash sync). The last version with all of it is merge `6506c10` on `m
 docker compose up -d web data                     # dev server (HMR) on :5173 and bucket emulator on :9000
 docker compose logs -f web
 docker compose run --rm --no-deps web npm run check   # svelte-check (type check)
-docker compose run --rm --no-deps web npm test        # tests/*.test.ts (node --test; data tree, globes, grid, colormaps, views, links)
+docker compose run --rm --no-deps web npm test        # tests/*.test.ts (node --test; data tree, globes, grid, colormaps, views, links, undo)
 docker compose run --rm --no-deps web npm run build   # production build into dist/
 docker compose build web                          # after changing package.json or the Dockerfile
 ```
