@@ -25,6 +25,7 @@ export interface Settings {
   background: string | null; // '#rrggbb'; null: the theme's default
   blackCoastlines: boolean;
   columnColormap: Colormap | null;
+  columnsByStatistic: boolean;
   stipple: string;
   stippleSize: number;
   columnScale: number;
@@ -69,6 +70,7 @@ const savedLook = (l: Look): SavedLook => ({
   colormap: savedColormap(l.colormap),
   reverse: l.reverse,
   columnColormap: l.columnColormap && savedColormap(l.columnColormap),
+  columnsByStatistic: l.columnsByStatistic,
   stipple: l.stipple,
   thresholds: { ...l.thresholds },
   ranges: { ...l.ranges },
@@ -204,6 +206,7 @@ export function restore(raw: unknown, ctx: RestoreContext): Restored {
     colormap: colormap(l.colormap, 'colormap') ?? fallback.colormap,
     reverse: typeof l.reverse === 'boolean' ? l.reverse : fallback.reverse,
     columnColormap: l.columnColormap === null ? null : (colormap(l.columnColormap, 'column colormap') ?? fallback.columnColormap),
+    columnsByStatistic: typeof l.columnsByStatistic === 'boolean' ? l.columnsByStatistic : fallback.columnsByStatistic,
     stipple: l.stipple === '' || (typeof l.stipple === 'string' && metrics.get(metric)!.statistics.includes(l.stipple)) ? l.stipple : fallback.stipple,
     thresholds: record(l.thresholds, num),
     ranges: record(l.ranges, pair),

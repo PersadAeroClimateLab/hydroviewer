@@ -56,7 +56,7 @@ test('removing moves the focus off the removed globe and keeps the last one', ()
 test('a copy of a detached globe has a look of its own', () => {
   // Fails if + shares the focused globe's look object with the copy: moving a color range on one would move the
   // other's too, though each is detached.
-  const look = { colormap: { id: 'viridis', name: 'viridis', space: 'lab' as const, points: [] }, reverse: false, columnColormap: null, stipple: '', thresholds: {}, ranges: { pr: [0, 5] as [number, number] }, columnRanges: {} };
+  const look = { colormap: { id: 'viridis', name: 'viridis', space: 'lab' as const, points: [] }, reverse: false, columnColormap: null, columnsByStatistic: false, stipple: '', thresholds: {}, ranges: { pr: [0, 5] as [number, number] }, columnRanges: {} };
   const s = add({ globes: [{ id: 0, selection: { scenario: 'ssp245' }, node: 'n', year: 2000, look }], focus: 0, selected: [] }, 6);
   const [a, b] = s.globes;
   b.look!.ranges.pr = [1, 2];

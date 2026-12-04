@@ -410,6 +410,14 @@ Done since, all merged into `main` (open points noted per phase):
     `color` uniform on the kit's coast material, so a toggle only sets it and redraws). In saved views, undo
     ("coastlines") and links: field 18 appended to version 1 (`VIEW_LINKS.md`), so no `v2`; earlier links and files
     open with white coastlines.
+24. **Columns colored by the statistic** (2026-12-04, branch `column-statistic-colors`): a gear-menu switch under
+    Column colors, part of the look (decided: per globe, like Column colors), off by default. The column shader colors
+    by the statistic it already reads for the height (`byStatistic` uniform, `colorOf()`), over the statistic's
+    display range in the column colormap or the map's; the legend's column bar shows the statistic and its range,
+    moved ranges kept in `columnRanges` by `<metric>/<statistic>` (no new state). Links: field 19 for the shared look
+    and an optional ninth value in a detached look's field-17 entry (left out when off, so earlier links and looks
+    read as off; no `v2`). Only columns over the threshold are drawn, so agreement colors span 0.8–1 of 0.5–1 unless
+    the column range is moved.
 
 Next (candidates, not chosen yet):
 
