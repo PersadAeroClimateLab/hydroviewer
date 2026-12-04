@@ -1,5 +1,4 @@
-import type { View } from '../state/snapshot';
-import { cropBox, drawHeading, HEADING } from './screenshot';
+import { rotationFrames } from './rotationFrames';
 
 // The camera's second picture: one full eastward turn of the globes as a looping GIF, framed like the PNG (globes with
 // their labels, the legend and the timeline under a heading). Made in the browser and downloaded, never stored.
@@ -8,11 +7,9 @@ import { cropBox, drawHeading, HEADING } from './screenshot';
 // measured for one to three globes (docs/llm/DEV_PLAN.md, phase 11). The last frame turns into the first, so it loops.
 export const GIF = { width: 720, fps: 25, seconds: 12 };
 
-// The page around the globes is still while they turn, so it is drawn once (html-to-image, as for the PNG) in two
-// layers: under the globes the stage's background with the heading, over them the labels, legend and timeline. Each
-// frame is then those two around the globes' canvas, turned with the stage's `setview` and copied with `draw`.
-// gifenc (loaded on first use) maps every frame to one palette taken from a few frames spread over the turn, so colors
-// hold still, and writes only the pixels that changed (the rest transparent), frame by frame, so memory stays small.
+// The frames come from rotationFrames(). gifenc (loaded on first use) maps every frame to one palette taken from a
+// few frames spread over the turn, so colors hold still, and writes only the pixels that changed (the rest
+// transparent), frame by frame, so memory stays small.
 export async function rotationGif(
   root: HTMLElement,
   keep: Element[],
@@ -20,42 +17,10 @@ export async function rotationGif(
   onProgress: (done: number, total: number) => void,
   signal: AbortSignal,
 ): Promise<Blob> {
-  const [{ toCanvas }, { GIFEncoder, quantize, applyPalette }] = await Promise.all([import('html-to-image'), import('gifenc')]);
-  const gl = root.querySelector<HTMLCanvasElement>('.stage canvas')!;
-  const stage = root.querySelector<HTMLElement>('.stage')!;
-  // The view is the point facing the camera; `setview` turns the globes north up around it, so a trackball's tilt or
-  // an upside-down globe is never recorded, and the globes stay north up afterwards (decided 2026-12-01).
-  const view = await new Promise<View>((done) => gl.dispatchEvent(new CustomEvent('view', { detail: done })));
-
-  const crop = cropBox(root, keep);
-  const k = GIF.width / crop.width; // output pixels per CSS px
-  const [W, H] = [GIF.width, Math.round((crop.height + HEADING) * k)];
-  const layer = (filter: (n: Node) => boolean) => toCanvas(root, { pixelRatio: 1, skipFonts: true, filter });
-  const under = await layer((n) => n === stage || n.contains(stage)); // the stage's background and nothing on it
-  stage.style.background = 'none';
-  let over: HTMLCanvasElement;
-  try {
-    over = await layer((n) => !(n instanceof Element && (n === gl || n.hasAttribute('data-no-shot'))));
-  } finally {
-    stage.style.background = '';
-  }
-  const place = (g: OffscreenCanvasRenderingContext2D, src: CanvasImageSource, scale: number) =>
-    g.drawImage(src, crop.left * scale, crop.top * scale, crop.width * scale, crop.height * scale, 0, HEADING * k, W, H - HEADING * k);
-  const back = new OffscreenCanvas(W, H);
-  const b = back.getContext('2d')!;
-  place(b, under, under.width / root.clientWidth);
-  drawHeading(b, root, heading, W, k);
-
-  const frame = new OffscreenCanvas(W, H);
-  const g = frame.getContext('2d', { willReadFrequently: true })!;
-  const glScale = gl.width / gl.clientWidth;
-  const draw = (turn: number) => {
-    gl.dispatchEvent(new CustomEvent('setview', { detail: { ...view, lon: view.lon - turn } })); // eastward, as Spin
-    g.drawImage(back, 0, 0);
-    gl.dispatchEvent(new CustomEvent('draw', { detail: (c: HTMLCanvasElement) => place(g, c, glScale) }));
-    place(g, over, over.width / root.clientWidth);
-    return g.getImageData(0, 0, W, H).data;
-  };
+  const { GIFEncoder, quantize, applyPalette } = await import('gifenc');
+  const frames = await rotationFrames(root, keep, heading, (w, h) => [GIF.width, Math.round((h * GIF.width) / w)]);
+  const [W, H] = [frames.width, frames.height];
+  const draw = (turn: number) => frames.draw(turn).getImageData(0, 0, W, H).data;
 
   const n = GIF.fps * GIF.seconds;
   const next = () => new Promise((done) => setTimeout(done)); // lets the page show progress and take Cancel
@@ -84,6 +49,6 @@ export async function rotationGif(
     gif.finish();
     return new Blob([gif.bytes() as BlobPart], { type: 'image/gif' });
   } finally {
-    gl.dispatchEvent(new CustomEvent('setview', { detail: view }));
+    frames.done();
   }
 }

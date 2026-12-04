@@ -1,9 +1,17 @@
 <script lang="ts">
-  // The camera button: a menu of the two pictures, a still PNG and a turning GIF (src/ui/screenshot.ts,
-  // src/ui/rotationGif.ts). Closes on choosing, Escape or a click elsewhere.
+  // The camera button: a menu of the pictures, a still PNG, a turning GIF and, where the browser can encode one
+  // (`video`), the same turn as an MP4 (src/ui/screenshot.ts, rotationGif.ts, rotationVideo.ts). Closes on choosing,
+  // Escape or a click elsewhere.
   import { GIF } from './rotationGif';
+  import { VIDEO } from './rotationVideo';
 
-  let { busy, onPicture, onGif }: { busy: boolean; onPicture: () => void; onGif: () => void } = $props();
+  let {
+    busy,
+    video,
+    onPicture,
+    onGif,
+    onVideo,
+  }: { busy: boolean; video: boolean; onPicture: () => void; onGif: () => void; onVideo: () => void } = $props();
   let open = $state(false);
   let root: HTMLDivElement;
   const choose = (action: () => void) => {
@@ -44,6 +52,12 @@
         Rotation (GIF)
         <small>One full turn, a {GIF.seconds} s loop, {GIF.width} px wide</small>
       </button>
+      {#if video}
+        <button role="menuitem" onclick={() => choose(onVideo)}>
+          Rotation (MP4)
+          <small>One full turn, {VIDEO.seconds} s, 1080p, for slides and video</small>
+        </button>
+      {/if}
     </div>
   {/if}
 </div>

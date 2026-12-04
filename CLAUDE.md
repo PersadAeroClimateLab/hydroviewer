@@ -176,7 +176,14 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   Always north up: frames are turned with `setview`, which sets the globes upright, so a trackball's tilt is dropped
   and the globes stay north up after the GIF (decided 2026-12-01: no GIFs of tilted or inverted globes). Made in
   the browser and downloaded, never stored. 60 fps is impossible in a GIF (delays in 1/100 s; browsers slow anything
-  under 20 ms to 100 ms) and 50 fps measured 14–17 MB.
+  under 20 ms to 100 ms) and 50 fps measured 14–17 MB. **Rotation (MP4)** (`src/ui/rotationVideo.ts`, 2026-12-04,
+  `docs/llm/MP4_EXPORT_PLAN.md`) saves the same turn as `hydroviewer-<metric>-<year>.mp4`: H.264 from the browser's
+  `VideoEncoder`, muxed by mp4-muxer (loaded on click), fitted inside 1920 × 1080 in the page's shape, 60 fps, 12 s
+  (about 16 MB). Chunks are muxed after the encoder's flush with decode times, since Firefox's encoder (x264) makes
+  B-frames, which the muxer otherwise refuses. Listed only where 1080p H.264 encoding is supported (`canEncodeVideo()`), so never outside a
+  secure context: the browser tool's `http://web:5173` lacks it, a localhost pipe in the script gives it. Both
+  rotations take their frames from `src/ui/rotationFrames.ts`; for pictures finer than the screen it sets the stage's
+  `pixelratio` event (restored after). The cover reads "Making the GIF…" or "Making the MP4…".
 - **Colormap** picker (`src/ui/ColormapPicker.svelte`, top right with no word beside it since 2026-11-30, also the
   gear menu's Column colors with a "Same as map" entry): a button and a listbox, not a native select (which cannot show images in every browser), each entry with
   a preview swatch (`src/ui/swatch.ts`: the map's `bakeLut()` table as an image URL, cached by content so a
@@ -261,7 +268,7 @@ panels, URL-hash sync). The last version with all of it is merge `6506c10` on `m
 - Vite + TypeScript, Svelte 5 (plain Svelte, not SvelteKit)
 - three.js for maps and globes, Observable Plot for charts
 - zarrita.js reading Zarr v3 (`bytes` + `gzip` only) over HTTP
-- html-to-image for the camera's pictures and gifenc for its GIF only (both loaded on click; reasons in the plan's stack table)
+- html-to-image for the camera's pictures, gifenc for its GIF and mp4-muxer for its MP4 only (all loaded on click; reasons in the plan's stack table)
 - Docker Compose for dev (`node:22-alpine`, Vite on port 5173, bind-mounted source); Python only in `prep/`
 
 ## Commands

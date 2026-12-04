@@ -12,3 +12,5 @@ __pycache__/
 # reference papers kept locally, not committed
 /Contour_Boxplots_*.md
 /work/
+# Local notes for resuming work
+/RESUME.md

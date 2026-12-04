@@ -22,6 +22,7 @@
   import ViewportHost from './ui/ViewportHost.svelte';
   import { download, fieldPng } from './viewports/exportPng';
   import { GIF, rotationGif } from './ui/rotationGif';
+  import { canEncodeVideo, VIDEO, rotationVideo } from './ui/rotationVideo';
   import { screenshot } from './ui/screenshot';
   import { reversed, type Colormap } from './viewports/colormaps';
   import { FILL, globeStage, START, type Cell } from './viewports/globeStage';
@@ -372,35 +373,41 @@
       shooting = false;
     }
   };
-  // The rotation GIF: the page is held still (a cover with the progress and Cancel) while the globes turn.
-  let gif = $state<{ done: number; total: number; abort: AbortController }>();
-  const saveGif = async () => {
+  // The rotations (GIF, MP4): the page is held still (a cover with the progress and Cancel) while the globes turn.
+  let recording = $state<{ kind: 'GIF' | 'MP4'; done: number; total: number; abort: AbortController }>();
+  const saveRotation = async (kind: 'GIF' | 'MP4') => {
     const abort = new AbortController();
-    gif = { done: 0, total: 0, abort };
+    recording = { kind, done: 0, total: 0, abort };
     shooting = true;
     await tick();
     try {
       const keep = [...main.querySelectorAll('.cell, .cell-legend, .legend, .time')];
-      const blob = await rotationGif(
+      const blob = await (kind === 'GIF' ? rotationGif : rotationVideo)(
         main,
         keep,
         `Hydroviewer · ${metric.name}, ${metric.units}`,
-        (done, total) => gif && Object.assign(gif, { done, total }),
+        (done, total) => recording && Object.assign(recording, { done, total }),
         abort.signal,
       );
-      download(blob, `hydroviewer-${metric.id}-${focus.year}.gif`);
+      download(blob, `hydroviewer-${metric.id}-${focus.year}.${kind.toLowerCase()}`);
     } catch (e) {
-      if (!abort.signal.aborted) say(`Could not make the GIF: ${e instanceof Error ? e.message : e}`, true);
+      if (!abort.signal.aborted) say(`Could not make the ${kind}: ${e instanceof Error ? e.message : e}`, true);
     } finally {
       shooting = false;
-      gif = undefined;
+      recording = undefined;
     }
   };
+  const saveGif = () => saveRotation('GIF');
+  const saveVideo = () => saveRotation('MP4');
+  // Offered only where this browser can encode it (hidden otherwise, decided 2026-12-04).
+  let video = $state(false);
+  onMount(() => void canEncodeVideo().then((ok) => (video = ok)));
   // The tools that leave the top row on smaller screens (`roomy`), as gear menu entries.
   const compactActions = $derived([
     { label: 'Copy link', note: 'A link to this view', run: copyLink },
     { label: 'Picture (PNG)', note: 'The globes as they are now', run: savePicture, disabled: shooting },
     { label: 'Rotation (GIF)', note: `One full turn, a ${GIF.seconds} s loop`, run: saveGif, disabled: shooting },
+    ...(video ? [{ label: 'Rotation (MP4)', note: `One full turn, ${VIDEO.seconds} s, 1080p`, run: saveVideo, disabled: shooting }] : []),
     { label: 'Turn north up', note: 'Upright around the point facing you', run: northUp, disabled: !shared.trackball },
   ]);
   const step = (by: number) => {
@@ -591,7 +598,7 @@
             />
           </svg>
         </button>
-        <CameraMenu busy={shooting} onPicture={savePicture} onGif={saveGif} />
+        <CameraMenu busy={shooting} {video} onPicture={savePicture} onGif={saveGif} onVideo={saveVideo} />
         <button
           class="tool"
           aria-label="Turn north up"
@@ -757,14 +764,14 @@
       {@render spread()}
     </section>
 
-    <!-- Floating, bottom right. Not in the GIF: its overlay is drawn once, so the symbol would stand still while the
+    <!-- Floating, bottom right. Not in the GIF or MP4: their overlay is drawn once, so the symbol would stand still while the
          globes turn. -->
     <Gnomon
       q={orientation}
       onLevel={shared.trackball ? northUp : undefined}
       at={gnomonAt}
       move={(at) => (gnomonAt = at)}
-      hidden={Boolean(gif)}
+      hidden={Boolean(recording)}
     />
 
     <About mock={catalog.mock ?? false} bind:this={about} />
@@ -779,11 +786,11 @@
       <button aria-label="Next year" disabled={focus.year >= years[1]} onclick={() => step(1)}>▶</button>
     </section>
   </div>
-  {#if gif}
+  {#if recording}
     <div class="cover" data-no-shot style:zoom={ui !== 1 ? ui : null}>
       <div class="panel making" role="status">
-        Making the GIF… {gif.total ? `${gif.done} / ${gif.total}` : ''}
-        <button class="reset" onclick={() => gif?.abort.abort()}>Cancel</button>
+        Making the {recording.kind}… {recording.total ? `${recording.done} / ${recording.total}` : ''}
+        <button class="reset" onclick={() => recording?.abort.abort()}>Cancel</button>
       </div>
     </div>
   {/if}
@@ -1120,7 +1127,7 @@
     color: var(--muted);
     cursor: default;
   }
-  /* While a GIF is made: nothing else can be touched (a drag or a new pick would change the frames still to come). */
+  /* While a GIF or MP4 is made: nothing else can be touched (a drag or a new pick would change the frames still to come). */
   .cover {
     position: fixed;
     inset: 0;
