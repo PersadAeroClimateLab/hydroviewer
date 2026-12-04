@@ -403,8 +403,8 @@
       ...shared.globes.flatMap((g) => (g.look ? [{ key: String(g.id), name: name([g]), look: g.look, globe: g }] : [])),
     ];
   });
-  // A look's stippling as one line for the screen, and in full for the PNG's notes. The wording comes from `globe`'s
-  // node ("of 10 models", "of 50 members").
+  // A look's stippling in one word for the legends ("Agreement", "Spread", from the statistic's id) and in full for
+  // their hover and the PNG's notes. The full wording comes from `globe`'s node ("of 10 models", "of 50 members").
   const stippling = (look: Look, globe: Globe) => {
     const m = (datasets.get(globe.node) ?? dataset).metrics.find((x) => x.id === metric.id) ?? metric;
     const st = m.statistics.find((s) => s.id === look.stipple);
@@ -412,7 +412,7 @@
     const t = fmt(look.thresholds[`${m.id}/${st.id}`] ?? st.threshold, st.units);
     const columns = shared.columnScale > 0;
     return {
-      short: `${st.name} ≥ ${t}${columns ? ' · columns ∝ value' : ''}`,
+      word: st.id[0].toUpperCase() + st.id.slice(1),
       full: `Stippling: ${st.name.toLowerCase()}, dots where ≥ ${t}${columns ? `; columns: height ∝ value, tallest at ≥ ${fmt(st.range[1], st.units)}` : ''}.`,
     };
   };
@@ -508,12 +508,14 @@
 
 <!-- A look's color bar, its stippling in one line (in full on hover and in the PNG's notes) and, while the columns
      have a colormap of their own, their color bar. -->
+<!-- The stippling by one word with its symbol, in full on hover (2026-12-04: the line it replaced stuck out); the PNG
+     writes it in full under the timeline. -->
 {#snippet legend(title: string, look: Look, globe: Globe, label: string)}
   {@const s = stippling(look, globe)}
   {@const own = look.columnColormap}
   {@render scale(title, shown(look), look.ranges, label)}
   {#if s}
-    <div class="extra line" title={s.full}><i class="dots" aria-hidden="true"></i>{s.short}</div>
+    <div class="extra" title={s.full}><i class="dots" aria-hidden="true"></i>{s.word}</div>
   {/if}
   {#if s && shared.columnScale > 0 && own && own.id !== look.colormap.id}
     <div class="extra">
@@ -624,9 +626,9 @@
         {#if g}
           <section
             class="panel cell-legend"
-            class:fine={ui > 1}
             aria-label="Legend of globe {number(g)}"
             style:zoom={ui !== 1 ? ui : null}
+            style:--ui={ui !== 1 ? ui : null}
             style:left="{(c.x + c.width - 4) / ui}px"
             style:top="{(c.y + c.height - 4) / ui}px"
             style:max-width="{(c.width - 8) / ui}px"
@@ -1148,10 +1150,6 @@
     margin-top: 6px;
     max-width: 220px;
   }
-  .extra.line {
-    max-width: none;
-    white-space: nowrap;
-  }
   .legend:not([hidden]),
   .cell-legend {
     display: flex;
@@ -1163,16 +1161,20 @@
     translate: -100% -100%;
     box-sizing: border-box;
     padding: 6px 8px;
-    font-size: 12px;
   }
-  /* With the interface enlarged, the bars under the globes have text 40% of its enlarged size (asked for, 2026-12-03;
-     the panel keeps its size); the bar and its thumbs keep the enlarged size. */
-  .cell-legend.fine {
-    font-size: calc(12px * 0.4);
+  /* With the interface enlarged, the bars under the globes have smaller text (asked for, 2026-12-03: 40% of its
+     enlarged size at x2, 9.6 px on screen; the panel keeps its size); the bar and its thumbs keep the enlarged size.
+     On screen the text eases from 12 px at x1 to 9.6 px at x2, so a step of the slider never makes it jump (it went
+     from 12 to 5.3 px between x1 and x1.1). `--ui` is set on the bar with its zoom. */
+  .cell-legend {
+    font-size: calc(12px * (1.2 - 0.2 * var(--ui, 1)) / var(--ui, 1));
   }
-  /* A shorter color bar under the globes: 98 px instead of the panel's 200 (ColorScale's width). */
+  /* A shorter color bar under the globes than the panel's 200 px (ColorScale's width): at least 98 px, else as wide
+     as its title, which so stays on one line where the cell has room (the slider's track takes no width of its own). */
   .cell-legend :global(.scale) {
-    width: 98px;
+    width: max-content;
+    min-width: 98px;
+    max-width: 100%;
   }
   .spread {
     display: flex;
@@ -1212,13 +1214,14 @@
     padding: 0 6px;
     cursor: pointer;
   }
+  /* In em, so under the globes, where the text is smaller, it shrinks with it. */
   .dots {
     display: inline-block;
-    width: 14px;
-    height: 10px;
-    margin-right: 6px;
-    vertical-align: -1px;
-    background: radial-gradient(circle, var(--fg) 1.6px, transparent 2px) 0 0 / 7px 5px;
+    width: 1.17em;
+    height: 0.83em;
+    margin-right: 0.5em;
+    vertical-align: -0.08em;
+    background: radial-gradient(circle, var(--fg) 0.13em, transparent 0.17em) 0 0 / 0.58em 0.42em;
   }
   .setting select,
   .setting input {
@@ -1290,10 +1293,15 @@
     gap: 8px;
     padding: 2px 0;
   }
+  /* Centred, at most 960 px, and clear of the orientation symbol in the bottom right corner (102 px wide, 12 px
+     apart; `--beside`): where centring would reach under it, narrower and moved left, by the right margin. (It covered
+     the timeline's end, its ▶ too on phones, until 2026-12-04.) */
   .time {
+    --beside: 114px;
     grid-area: time;
     justify-self: center;
-    width: min(960px, 100%);
+    width: min(960px, 100% - var(--beside));
+    margin-right: max(0px, 2 * var(--beside) + min(960px, 100% - var(--beside)) - 100%);
     box-sizing: border-box;
     display: flex;
     align-items: stretch;
