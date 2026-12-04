@@ -358,13 +358,21 @@ Done since, all merged into `main` (open points noted per phase):
     silently. Now the chunks are muxed after `flush()` with decode times (the k-th chunk at the k-th timestamp, shown a
     reordering delay later: 2 frames for x264, 0 for Chrome's OpenH264), and fewer chunks than frames fail the export.
     Checked with real x264 B-frame packets through a stand-in encoder (720 numbered frames, all back in order). On the
-    way, 30 fps was raised to 60 before the cause was found (the judder guess was wrong); which to keep is open. Shown only where that encoder is supported (`canEncodeVideo()`; never outside a secure context), else hidden
+    way, 30 fps was raised to 60 before the cause was found (the judder guess was wrong); which to keep is open. Shown only where that encoder is supported (`videoSizes()` since phase 19; never outside a secure context), else hidden
     (decided). The frames are shared with the GIF (`src/ui/rotationFrames.ts`, moved code; the GIF's output is unchanged
     up to run-to-run noise in the globes, checked). Finer than the screen: the stage's `pixelratio` event draws the
     globes at the picture's pixels per CSS px for the export (restored after, also on Cancel), and the page layers are
     rendered at that ratio. Measured here (1440 x 900 window, software OpenH264, no GPU), one globe: 1460 x 1080,
     16.2 MB and 375 s at 60 fps (9.8 MB and 158 s at 30; three globes at 30: 11.9 MB, 394 s); it plays and seeks in
     Chromium. Not checked here: QuickTime, PowerPoint.
+19. **MP4 in 1080p or 4K** (2026-12-04, branch `mp4-4k`): the camera menu's Rotation (MP4) opens a choice of 1080p
+    ("Slides, screens") or 4K ("Big screens"); with only one size encodable, the entry makes that one at once (and with
+    none, no entry). `SIZES` in `rotationVideo.ts`: fitted inside 1920 x 1080 (H.264 High 4.2, 12 Mbit/s) or
+    3840 x 2160 (High 5.2, 40 Mbit/s), each offered only where `VideoEncoder.isConfigSupported` accepts it
+    (`videoSizes()`). The 4K file is named `…-4k.mp4`, the cover says "Making the 4K MP4…"; smaller screens get both as
+    gear-menu entries. Measured here (1440 x 900 window, one globe, software OpenH264): 2920 x 2160, 720 frames,
+    42.3 MB (28 Mbit/s used), 491 s; sharp text and globes, coastlines thinner (1 px lines at 2.7 picture pixels per
+    CSS px).
 
 Next (candidates, not chosen yet):
 

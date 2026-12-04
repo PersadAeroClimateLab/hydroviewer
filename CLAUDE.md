@@ -178,9 +178,9 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   the browser and downloaded, never stored. 60 fps is impossible in a GIF (delays in 1/100 s; browsers slow anything
   under 20 ms to 100 ms) and 50 fps measured 14–17 MB. **Rotation (MP4)** (`src/ui/rotationVideo.ts`, 2026-12-04,
   `docs/llm/MP4_EXPORT_PLAN.md`) saves the same turn as `hydroviewer-<metric>-<year>.mp4`: H.264 from the browser's
-  `VideoEncoder`, muxed by mp4-muxer (loaded on click), fitted inside 1920 × 1080 in the page's shape, 60 fps, 12 s
-  (about 16 MB). Chunks are muxed after the encoder's flush with decode times, since Firefox's encoder (x264) makes
-  B-frames, which the muxer otherwise refuses. Listed only where 1080p H.264 encoding is supported (`canEncodeVideo()`), so never outside a
+  `VideoEncoder`, muxed by mp4-muxer (loaded on click), fitted inside 1920 × 1080 or, chosen under the entry, 3840 × 2160 (`…-4k.mp4`) in the
+  page's shape, 60 fps, 12 s (about 16 MB, or 42 MB in 4K). Chunks are muxed after the encoder's flush with decode times, since Firefox's encoder (x264) makes
+  B-frames, which the muxer otherwise refuses. Each size listed only where H.264 encoding at that size is supported (`videoSizes()`), so never outside a
   secure context: the browser tool's `http://web:5173` lacks it, a localhost pipe in the script gives it. Both
   rotations take their frames from `src/ui/rotationFrames.ts`; for pictures finer than the screen it sets the stage's
   `pixelratio` event (restored after). The cover reads "Making the GIF…" or "Making the MP4…".

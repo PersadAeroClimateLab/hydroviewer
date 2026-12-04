@@ -165,4 +165,15 @@ packets with B-frames (made with PyAV, decode order 0, 1, 3, 2, 5, 4, …) retur
 app's own timestamps: 720 chunks muxed, decode times increasing, each at or before its presentation, all 720 numbered
 frames decoded back in order; and a real Chrome export, 720 frames, delay 0.
 
-Open: 30 or 60 fps (60: 16.2 MB for one globe, 375 s here; 30: 9.8 MB, 158 s).
+Open: 30 or 60 fps (60: 16.2 MB for one globe, 375 s here; 30: 9.8 MB, 158 s). Kept at 60 when committed.
+
+## 4K (2026-12-04, branch `mp4-4k`)
+
+A choice of 1080p or 4K under the MP4 entry, for big screens and blowups. 4K is the box 3840 x 2160 (the picture fitted
+in the page's shape, sides even), H.264 High level 5.2 (up to 4096 x 2304 at 60 fps), 40 Mbit/s. Each size is offered
+where the browser says it can encode it. The pipeline needed nothing new: the stage draws the globes at the picture's
+pixels per CSS px (about 2.7 for a 1440 px window) and html-to-image renders the page layers at that ratio. Measured
+here, one globe at 1440 x 900: 2920 x 2160, 720 frames 1/60 s apart, 42.3 MB, 491 s with software encoding; a frame
+at 3 s was sharp (heading, labels, legend, timeline, globe), the coastlines thin but visible. Not handled: a browser
+that caps the WebGL drawing buffer below the requested size (Chrome's cap is far above it; the canvas is about
+3900 x 2400 here).
