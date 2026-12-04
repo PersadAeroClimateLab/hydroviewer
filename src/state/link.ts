@@ -27,6 +27,7 @@ export const COLORMAPS = [
   'structured/DivBgrayYellowmud', 'structured/GG918', 'structured/RO918', 'structured/test12',
   'hue-cycling/warm2', 'hue-cycling/YGB23r', 'hue-cycling/YGBLLext1',
   'discrete/4DisBlGr1', 'discrete/5Dis_Autumn', 'discrete/5DisMutedTones1', 'discrete/7forT',
+  'structured/3w_GreBroBlu', 'structured/3wggb', 'structured/BlGr410', 'structured/BlGr510', // appended 2026-12-04
 ];
 
 // Version 1: the fields in order, each with its default (a link leaves a default out: null, or nothing at the end).

@@ -239,7 +239,7 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   redraw); its offset is kept in localStorage and reset by double-click (not on its controls) or the gear menu.
 - **Colormaps** are SciVisColor ColorMoves JSON exports (`{ colormaps: [{ name, space, points: [{ x, o, r, g, b }] }] }`),
   parsed by `src/data/colormoves.ts`. Built-ins are the files in `src/assets/colormaps/` (id = path without
-  `.json`): viridis and magma, then 47 maps by Francesca Samsel in subfolders that are the picker's group headings
+  `.json`): viridis and magma, then 47 maps by Francesca Samsel (and four more in `structured`, 2026-12-04) in subfolders that are the picker's group headings
   (cool, warm, neutral, structured, hue-cycling, discrete; converted once from her ParaView XML and text files,
   four left out for now, `DEV_PLAN.md` step 6; credited in About). A new export dropped there ships as built-in;
   `tests/colormaps.test.ts` checks every file and that a reversed map mirrors its original. Users
