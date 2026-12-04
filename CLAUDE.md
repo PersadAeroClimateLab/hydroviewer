@@ -108,7 +108,10 @@ same). Not done: greying out metrics a node lacks (every mock node has all four)
   threshold 0.8) and spread (standard deviation of that change; display range per metric in `METRICS`, threshold
   half of it). A member shows its ensemble's statistics. The gear menu picks which statistic is stippled, or off
   (`shared.stipple`, default spread); the legends name it with its symbol and one word ("Spread", "Agreement", in full on
-  hover; a whole line until 2026-12-04), and the PNG explains it in full under the timeline. A Threshold slider in the gear menu
+  hover; a whole line until 2026-12-04), with an info button beside it opening a dialog on how agreement and
+  spread are calculated (`src/ui/StatInfo.svelte`, 2026-12-04; its `HOW` sentences are the pictures' notes); the PNG,
+  GIF and MP4 write the stippling in full and how its statistic is calculated under the timeline (`noteLines()`,
+  `drawNotes()` in `screenshot.ts`). A Threshold slider in the gear menu
   moves the stipple threshold between the statistic's `actual_range` (min and max over all years, written by prep,
   so the browser reads no extra data); moved values live in `shared.thresholds` by `<metric>/<statistic>`, and the
   globe only sets a uniform. Per globe (`createGlobe()`):

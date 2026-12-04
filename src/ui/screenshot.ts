@@ -5,6 +5,7 @@
 export const PAD = 12; // px around what is kept
 export const HEADING = 40; // px for the heading line
 const NOTE = 18; // px per line of the notes under the picture
+const NOTE_FONT = 13; // px
 const SCALE = 2; // pixels per CSS px
 
 // The union of the kept parts, in the root's coordinates (CSS px), padded and kept inside the page.
@@ -30,7 +31,7 @@ export function drawHeading(g: CanvasRenderingContext2D | OffscreenCanvasRenderi
 }
 
 // `text` in lines no wider than `width` (in the context's font), broken between words.
-function wrap(g: CanvasRenderingContext2D, text: string, width: number) {
+function wrap(g: OffscreenCanvasRenderingContext2D, text: string, width: number) {
   const lines: string[] = [];
   let line = '';
   for (const word of text.split(' ')) {
@@ -43,8 +44,26 @@ function wrap(g: CanvasRenderingContext2D, text: string, width: number) {
   return line ? [...lines, line] : lines;
 }
 
-// `notes` (the stippling's full description) are written under the kept parts, so the picture explains itself while
-// the screen shows them in one line.
+// `notes` (the stippling and how its statistic is calculated) in lines for a picture `width` CSS px wide, and the
+// height (CSS px) they take under it: none without notes.
+export function noteLines(root: HTMLElement, notes: string[], width: number) {
+  const g = new OffscreenCanvas(1, 1).getContext('2d')!;
+  g.font = `${NOTE_FONT}px ${getComputedStyle(root).fontFamily}`;
+  const lines = notes.flatMap((n) => wrap(g, n, width - 2 * PAD));
+  return { lines, height: lines.length ? lines.length * NOTE + PAD : 0 };
+}
+
+// Those lines from `top` (CSS px) down, `scale` pixels per CSS px.
+export function drawNotes(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, root: HTMLElement, lines: string[], top: number, scale: number) {
+  const style = getComputedStyle(root);
+  g.font = `${NOTE_FONT * scale}px ${style.fontFamily}`;
+  g.fillStyle = style.getPropertyValue('--fg').trim() || '#1a1d21';
+  g.textBaseline = 'middle';
+  lines.forEach((l, i) => g.fillText(l, PAD * scale, (top + (i + 0.5) * NOTE) * scale));
+}
+
+// `notes` are written under the kept parts, so the picture explains itself while the screen shows one word and an
+// info button.
 export async function screenshot(root: HTMLElement, keep: Element[], heading: string, notes: string[] = []): Promise<Blob> {
   const { toCanvas } = await import('html-to-image');
   // The globes' WebGL canvas cannot be read after it was drawn (see the capture event in globeStage.ts): ask for a
@@ -67,21 +86,13 @@ export async function screenshot(root: HTMLElement, keep: Element[], heading: st
   }
 
   const { left, top, width, height } = cropBox(root, keep);
-  const out = Object.assign(document.createElement('canvas'), { width: Math.round(width * SCALE) });
+  const { lines, height: below } = noteLines(root, notes, width);
+  const out = Object.assign(document.createElement('canvas'), { width: Math.round(width * SCALE), height: Math.round((height + HEADING + below) * SCALE) });
   const g = out.getContext('2d')!;
-  const style = getComputedStyle(root);
-  const font = `${13 * SCALE}px ${style.fontFamily}`;
-  g.font = font;
-  const lines = notes.flatMap((n) => wrap(g, n, out.width - 2 * PAD * SCALE));
-  const below = lines.length ? lines.length * NOTE + PAD : 0;
-  out.height = Math.round((height + HEADING + below) * SCALE); // resets the context
-  g.fillStyle = style.getPropertyValue('--stage-inner').trim() || '#eef1f4';
+  g.fillStyle = getComputedStyle(root).getPropertyValue('--stage-inner').trim() || '#eef1f4';
   g.fillRect(0, 0, out.width, out.height);
   g.drawImage(page, left * SCALE, top * SCALE, width * SCALE, height * SCALE, 0, HEADING * SCALE, out.width, height * SCALE);
   drawHeading(g, root, heading, out.width, SCALE);
-  g.font = font;
-  g.fillStyle = style.getPropertyValue('--fg').trim() || '#1a1d21';
-  g.textBaseline = 'middle';
-  lines.forEach((l, i) => g.fillText(l, PAD * SCALE, (HEADING + height + (i + 0.5) * NOTE) * SCALE));
+  drawNotes(g, root, lines, HEADING + height, SCALE);
   return new Promise((done, fail) => out.toBlob((b) => (b ? done(b) : fail(new Error('PNG encoding failed'))), 'image/png'));
 }

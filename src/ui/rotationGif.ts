@@ -14,11 +14,12 @@ export async function rotationGif(
   root: HTMLElement,
   keep: Element[],
   heading: string,
+  notes: string[],
   onProgress: (done: number, total: number) => void,
   signal: AbortSignal,
 ): Promise<Blob> {
   const { GIFEncoder, quantize, applyPalette } = await import('gifenc');
-  const frames = await rotationFrames(root, keep, heading, (w, h) => [GIF.width, Math.round((h * GIF.width) / w)]);
+  const frames = await rotationFrames(root, keep, heading, notes, (w, h) => [GIF.width, Math.round((h * GIF.width) / w)]);
   const [W, H] = [frames.width, frames.height];
   const draw = (turn: number) => frames.draw(turn).getImageData(0, 0, W, H).data;
 

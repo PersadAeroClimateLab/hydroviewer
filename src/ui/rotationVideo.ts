@@ -45,12 +45,13 @@ export async function rotationVideo(
   root: HTMLElement,
   keep: Element[],
   heading: string,
+  notes: string[],
   size: VideoSize,
   onProgress: (done: number, total: number) => void,
   signal: AbortSignal,
 ): Promise<Blob> {
   const { Muxer, ArrayBufferTarget } = await import('mp4-muxer');
-  const frames = await rotationFrames(root, keep, heading, fit(size));
+  const frames = await rotationFrames(root, keep, heading, notes, fit(size));
   const { width, height } = frames;
   // The index at the front ('in-memory'), so the file plays while it loads and opens in QuickTime.
   const muxer = new Muxer({
